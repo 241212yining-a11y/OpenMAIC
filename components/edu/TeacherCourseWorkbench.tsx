@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 
 type OutlineSection = {
   title: string;
@@ -45,7 +45,7 @@ export function TeacherCourseWorkbench() {
     return value.split('\n').map((item) => item.trim()).filter(Boolean);
   }
 
-  async function generateOutline(event: React.FormEvent<HTMLFormElement>) {
+  async function generateOutline(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
     setError('');
