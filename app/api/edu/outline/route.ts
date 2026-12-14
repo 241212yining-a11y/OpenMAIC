@@ -60,12 +60,15 @@ async function findTeacherMembership(principal: OwnerPrincipal): Promise<EduMemb
   // An anonymous, shared or legacy-unverified owner is not a school teacher.
   if (principal.kind !== 'user' || principal.assurance !== 'verified') return null;
   const result = await getPool().query<EduMembership>(
-    `SELECT organization_id, role, display_name
-       FROM edu_memberships
-      WHERE upstream_user_id = $1
-        AND status = 'active'
-        AND role IN ('teacher', 'school_admin')
-      ORDER BY created_at ASC
+    `SELECT m.organization_id, m.role, m.display_name
+       FROM edu_memberships AS m
+       JOIN edu_organizations AS o
+         ON o.id = m.organization_id
+        AND o.status = 'active'
+      WHERE m.upstream_user_id = $1
+        AND m.status = 'active'
+        AND m.role IN ('teacher', 'school_admin')
+      ORDER BY m.created_at ASC
       LIMIT 2`,
     [principal.ownerId],
   );
