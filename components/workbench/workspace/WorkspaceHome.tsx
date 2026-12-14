@@ -156,6 +156,14 @@ export function WorkspaceHome({
               onPromptSeedConsumed={onPromptSeedConsumed}
             />
           </div>
+          <div className="ws-enter ws-d3 mt-5 flex justify-center">
+            <a
+              href="/edu/teacher"
+              className="rounded-full border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            >
+              教师 AI 课程工作台
+            </a>
+          </div>
         </section>
 
         {/* The featured feed. It no longer waits below the fold: `.ws-featured`
