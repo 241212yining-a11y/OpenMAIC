@@ -9,6 +9,19 @@ import type { OwnerPrincipal } from '@/lib/server/identity/types';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const outlineSchema = z.object({
+  courseTitle: z.string().min(1).max(160),
+  learningObjectives: z.array(z.string().min(1).max(500)).min(1).max(12),
+  sections: z.array(z.object({
+    title: z.string().min(1).max(120),
+    durationMinutes: z.number().int().min(1).max(240),
+    teacherActions: z.array(z.string().min(1).max(500)).min(1).max(12),
+    studentActivities: z.array(z.string().min(1).max(500)).min(1).max(12),
+    assessment: z.string().min(1).max(1000),
+  })).min(1).max(16),
+  teacherReviewNotes: z.array(z.string().min(1).max(500)).max(12),
+});
+
 const inputSchema = z.object({
   subject: z.string().trim().min(1).max(80),
   grade: z.string().trim().min(1).max(80),
@@ -141,17 +154,17 @@ export async function POST(request: Request) {
       });
       const content = completion.choices[0]?.message?.content;
       if (!content) throw new Error('Model returned empty content');
-      const outline = JSON.parse(content) as unknown;
-      if (
-        !outline ||
-        typeof outline !== 'object' ||
-        !Array.isArray((outline as { sections?: unknown }).sections) ||
-        !Array.isArray((outline as { learningObjectives?: unknown }).learningObjectives)
-      ) {
-        throw new Error('Model returned an invalid outline structure');
+      const outlineResult = outlineSchema.safeParse(JSON.parse(content));
+      if (!outlineResult.success) throw new Error('Model returned an invalid outline structure');
+      const plannedMinutes = outlineResult.data.sections.reduce(
+        (sum, section) => sum + section.durationMinutes,
+        0,
+      );
+      if (plannedMinutes !== parsed.data.durationMinutes) {
+        throw new Error('Model returned a lesson plan whose section durations do not match the requested class duration');
       }
       return Response.json({
-        outline,
+        outline: outlineResult.data,
         schoolRole: membership.role,
         teacherReviewRequired: true,
       });
