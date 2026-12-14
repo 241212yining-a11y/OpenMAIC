@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS edu_memberships (
   status TEXT NOT NULL DEFAULT 'active'
     CHECK (status IN ('active', 'disabled')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, upstream_user_id)
+  UNIQUE (organization_id, upstream_user_id),
+  UNIQUE (organization_id, id)
 );
 
 CREATE INDEX IF NOT EXISTS edu_memberships_user_idx
@@ -38,16 +39,21 @@ CREATE TABLE IF NOT EXISTS edu_classes (
   created_by TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, name, academic_year)
+  UNIQUE (organization_id, name, academic_year),
+  UNIQUE (organization_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS edu_class_members (
   organization_id UUID NOT NULL REFERENCES edu_organizations(id) ON DELETE CASCADE,
-  class_id UUID NOT NULL REFERENCES edu_classes(id) ON DELETE CASCADE,
-  membership_id UUID NOT NULL REFERENCES edu_memberships(id) ON DELETE CASCADE,
+  class_id UUID NOT NULL,
+  membership_id UUID NOT NULL,
   member_type TEXT NOT NULL CHECK (member_type IN ('teacher', 'student')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (class_id, membership_id)
+  PRIMARY KEY (class_id, membership_id),
+  FOREIGN KEY (organization_id, class_id)
+    REFERENCES edu_classes(organization_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (organization_id, membership_id)
+    REFERENCES edu_memberships(organization_id, id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS edu_class_members_tenant_idx
@@ -56,7 +62,7 @@ CREATE INDEX IF NOT EXISTS edu_class_members_tenant_idx
 CREATE TABLE IF NOT EXISTS edu_courses (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id UUID NOT NULL REFERENCES edu_organizations(id) ON DELETE CASCADE,
-  owner_membership_id UUID NOT NULL REFERENCES edu_memberships(id),
+  owner_membership_id UUID NOT NULL,
   title TEXT NOT NULL,
   subject TEXT NOT NULL,
   grade_label TEXT NOT NULL,
@@ -65,7 +71,10 @@ CREATE TABLE IF NOT EXISTS edu_courses (
   status TEXT NOT NULL DEFAULT 'draft'
     CHECK (status IN ('draft', 'review', 'published', 'archived')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, id),
+  FOREIGN KEY (organization_id, owner_membership_id)
+    REFERENCES edu_memberships(organization_id, id)
 );
 
 CREATE INDEX IF NOT EXISTS edu_courses_tenant_owner_idx
@@ -74,13 +83,15 @@ CREATE INDEX IF NOT EXISTS edu_courses_tenant_owner_idx
 CREATE TABLE IF NOT EXISTS edu_course_versions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id UUID NOT NULL REFERENCES edu_organizations(id) ON DELETE CASCADE,
-  course_id UUID NOT NULL REFERENCES edu_courses(id) ON DELETE CASCADE,
+  course_id UUID NOT NULL,
   version_number INTEGER NOT NULL CHECK (version_number > 0),
   outline JSONB NOT NULL DEFAULT '{}'::jsonb,
   source_material_refs JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_by TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (course_id, version_number)
+  UNIQUE (course_id, version_number),
+  FOREIGN KEY (organization_id, course_id)
+    REFERENCES edu_courses(organization_id, id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS edu_course_versions_tenant_course_idx
