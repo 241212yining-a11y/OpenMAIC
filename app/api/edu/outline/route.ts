@@ -111,16 +111,18 @@ JSON 结构：
 }
 
 export async function POST(request: Request) {
-  return withRequestOwner(request, async (principal) => {
+  return withRequestOwner(request, async (principal, responseHeaders) => {
+    const json = (body: unknown, status = 200) =>
+      Response.json(body, { status, headers: responseHeaders });
     let raw: unknown;
     try {
       raw = await request.json();
     } catch {
-      return Response.json({ error: { code: 'INVALID_JSON', message: '请求内容不是有效 JSON' } }, { status: 400 });
+      return json({ error: { code: 'INVALID_JSON', message: '请求内容不是有效 JSON' } }, 400);
     }
     const parsed = inputSchema.safeParse(raw);
     if (!parsed.success) {
-      return Response.json({ error: { code: 'INVALID_INPUT', message: '请完整填写课程主题、教学目标和课时信息' } }, { status: 400 });
+      return json({ error: { code: 'INVALID_INPUT', message: '请完整填写课程主题、教学目标和课时信息' } }, 400);
     }
 
     let membership: EduMembership | null;
@@ -128,17 +130,17 @@ export async function POST(request: Request) {
       membership = await findTeacherMembership(principal);
     } catch (error) {
       console.error('[edu] teacher membership lookup failed', error);
-      return Response.json({ error: { code: 'EDU_IDENTITY_NOT_READY', message: '学校身份服务尚未配置，请联系学校管理员' } }, { status: 503 });
+      return json({ error: { code: 'EDU_IDENTITY_NOT_READY', message: '学校身份服务尚未配置，请联系学校管理员' } }, 503);
     }
     if (!membership) {
-      return Response.json({ error: { code: 'TEACHER_ACCESS_REQUIRED', message: '当前账号尚未绑定唯一的学校教师身份，暂不能使用教师 AI 工作台' } }, { status: 403 });
+      return json({ error: { code: 'TEACHER_ACCESS_REQUIRED', message: '当前账号尚未绑定唯一的学校教师身份，暂不能使用教师 AI 工作台' } }, 403);
     }
 
     const apiKey = process.env.EDU_LLM_API_KEY?.trim();
     const baseURL = process.env.EDU_LLM_BASE_URL?.trim();
     const model = process.env.EDU_LLM_MODEL?.trim();
     if (!apiKey || !baseURL || !model) {
-      return Response.json({ error: { code: 'EDU_MODEL_NOT_CONFIGURED', message: '学校尚未配置 AI 模型服务，请联系管理员' } }, { status: 503 });
+      return json({ error: { code: 'EDU_MODEL_NOT_CONFIGURED', message: '学校尚未配置 AI 模型服务，请联系管理员' } }, 503);
     }
 
     try {
@@ -163,14 +165,14 @@ export async function POST(request: Request) {
       if (plannedMinutes !== parsed.data.durationMinutes) {
         throw new Error('Model returned a lesson plan whose section durations do not match the requested class duration');
       }
-      return Response.json({
+      return json({
         outline: outlineResult.data,
         schoolRole: membership.role,
         teacherReviewRequired: true,
       });
     } catch (error) {
       console.error('[edu] outline generation failed', error);
-      return Response.json({ error: { code: 'EDU_MODEL_ERROR', message: 'AI 教学设计生成失败，请稍后重试' } }, { status: 502 });
+      return json({ error: { code: 'EDU_MODEL_ERROR', message: 'AI 教学设计生成失败，请稍后重试' } }, 502);
     }
   });
 }
