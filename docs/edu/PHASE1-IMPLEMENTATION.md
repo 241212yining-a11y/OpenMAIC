@@ -50,3 +50,40 @@ The additive SQL migration is in `db/migrations/001_edu_core.sql`. It intentiona
 ## Production gates
 
 The education schema is additive and is not yet applied to any database. No new teacher route should be exposed until the server-side identity adapter and tenant-scoped persistence layer are implemented and tested. A UI-only role check is never sufficient authorization.
+
+## Teacher workbench implementation (added on this branch)
+
+- `app/edu/teacher/page.tsx`: teacher-facing entry page.
+- `components/edu/TeacherCourseWorkbench.tsx`: course brief form and teacher review preview.
+- `app/api/edu/outline/route.ts`: server-side outline generation endpoint. It uses the existing OpenAI-compatible ecosystem via the repository's installed `openai` SDK package, with school-managed environment configuration:
+  - `EDU_LLM_BASE_URL`
+  - `EDU_LLM_API_KEY`
+  - `EDU_LLM_MODEL`
+- `components/workbench/workspace/WorkspaceHome.tsx`: entry link from the existing OpenMAIC workspace.
+
+### Required identity contract
+
+The endpoint calls the existing `withRequestOwner` identity boundary. It accepts only a principal with `kind === 'user'` and `assurance === 'verified'`, then looks up exactly one active `teacher` or `school_admin` row in `edu_memberships` using `upstream_user_id = principal.ownerId`.
+
+This is deliberately fail-closed. The current upstream default anonymous-cookie identity is not a teacher account and receives 403. A host deployment must register its verified account/session identity method in OpenMAIC's existing owner identity registry and map that stable verified subject ID to `edu_memberships.upstream_user_id`. The endpoint does not trust a client-supplied school ID. If a teacher belongs to multiple schools, the current endpoint refuses to guess; a school-selection flow is a follow-up task.
+
+### Environment configuration
+
+Set these only in the server deployment secret/configuration store, never in browser-visible `NEXT_PUBLIC_*` variables:
+
+```dotenv
+DATABASE_URL=postgresql://...
+EDU_LLM_BASE_URL=https://your-domestic-model-provider/v1
+EDU_LLM_API_KEY=...
+EDU_LLM_MODEL=...
+```
+
+The education SQL migration must be applied before enabling this endpoint. The endpoint validates the model's JSON shape and checks that lesson-section durations add up to the teacher's requested class duration. Model output is a draft and is not automatically saved, published, or sent to students.
+
+### Current limits / next integration tasks
+
+- The page is linked from the OpenMAIC workspace, but it is a new teacher-facing route rather than a replacement for the existing workspace.
+- The course brief and generated outline are currently held in client state; persistent course/version writes are the next task.
+- The teacher endpoint is implemented but cannot authorize real school users until the deployment's verified identity method and school membership data are configured.
+- The outline preview is not yet converted into OpenMAIC's native course DSL or opened in its native editor. The next integration task is to translate the teacher-approved outline into the existing generation/editor pipeline, preserving teacher approval as a hard gate.
+- No database migration was run against a live school database. No build, lint or automated tests were run from this GitHub-only editing session.
