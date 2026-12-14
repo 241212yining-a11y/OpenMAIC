@@ -29,6 +29,22 @@ export function TeacherCourseWorkbench() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  function updateObjective(index: number, value: string) {
+    setOutline((current) => current
+      ? { ...current, learningObjectives: current.learningObjectives.map((item, i) => i === index ? value : item) }
+      : current);
+  }
+
+  function updateSection(index: number, patch: Partial<OutlineSection>) {
+    setOutline((current) => current
+      ? { ...current, sections: current.sections.map((section, i) => i === index ? { ...section, ...patch } : section) }
+      : current);
+  }
+
+  function updateStringList(value: string): string[] {
+    return value.split('\\n').map((item) => item.trim()).filter(Boolean);
+  }
+
   async function generateOutline(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
@@ -119,22 +135,25 @@ export function TeacherCourseWorkbench() {
         ) : (
           <div className="space-y-5 pt-5">
             <div>
-              <h4 className="text-xl font-semibold">{outline.courseTitle}</h4>
-              <h5 className="mt-4 text-sm font-semibold">学习目标</h5>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">{outline.learningObjectives.map((item, index) => <li key={index}>{item}</li>)}</ul>
+              <label className="grid gap-1.5 text-sm font-semibold">
+                <span>课程标题（可编辑）</span>
+                <input value={outline.courseTitle} onChange={(e) => setOutline({ ...outline, courseTitle: e.target.value })} className="rounded-lg border border-input bg-background px-3 py-2 text-xl font-semibold" />
+              </label>
+              <h5 className="mt-4 text-sm font-semibold">学习目标（可编辑）</h5>
+              <div className="mt-2 space-y-2">{outline.learningObjectives.map((item, index) => <textarea key={index} rows={2} value={item} onChange={(e) => updateObjective(index, e.target.value)} className="w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm leading-6" />)}</div>
             </div>
             {outline.sections.map((section, index) => (
               <article key={index} className="rounded-xl border border-border p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h5 className="font-semibold">{index + 1}. {section.title}</h5>
-                  <span className="text-xs text-muted-foreground">{section.durationMinutes} 分钟</span>
+                  <input aria-label={`第 ${index + 1} 个教学环节名称`} value={section.title} onChange={(e) => updateSection(index, { title: e.target.value })} className="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1 font-semibold" />
+                  <label className="flex items-center gap-1 text-xs text-muted-foreground">时长 <input type="number" min={1} max={240} value={section.durationMinutes} onChange={(e) => updateSection(index, { durationMinutes: Number(e.target.value) })} className="w-16 rounded-md border border-input bg-background px-2 py-1 text-foreground" /> 分钟</label>
                 </div>
                 <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">教师活动</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-6">{section.teacherActions.map((item, i) => <li key={i}>{item}</li>)}</ul>
-                <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">学生活动</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-6">{section.studentActivities.map((item, i) => <li key={i}>{item}</li>)}</ul>
+                <textarea aria-label="教师活动（每行一项）" rows={3} value={section.teacherActions.join('\\n')} onChange={(e) => updateSection(index, { teacherActions: updateStringList(e.target.value) })} className="mt-1 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm leading-6" />
+                <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">学生活动（每行一项）</p>
+                <textarea aria-label="学生活动（每行一项）" rows={3} value={section.studentActivities.join('\\n')} onChange={(e) => updateSection(index, { studentActivities: updateStringList(e.target.value) })} className="mt-1 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm leading-6" />
                 <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">学习评价</p>
-                <p className="mt-1 text-sm leading-6">{section.assessment}</p>
+                <textarea aria-label="学习评价" rows={2} value={section.assessment} onChange={(e) => updateSection(index, { assessment: e.target.value })} className="mt-1 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm leading-6" />
               </article>
             ))}
             {outline.teacherReviewNotes.length ? <div className="rounded-xl bg-muted/60 p-4"><h5 className="font-semibold">教师审核提示</h5><ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">{outline.teacherReviewNotes.map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
