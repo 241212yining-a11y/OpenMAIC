@@ -128,6 +128,15 @@ export async function POST(request: Request, { params }: Params) {
            FROM edu_memberships m
           WHERE m.organization_id = $1 AND m.id = $3
             AND m.status = 'active' AND m.role = $4
+            AND (
+              $4 <> 'student'
+              OR (
+                m.identity_source IN ('school_sso', 'school_sis')
+                AND m.identity_issuer IS NOT NULL
+                AND m.identity_subject IS NOT NULL
+                AND m.identity_verified_at IS NOT NULL
+              )
+            )
          ON CONFLICT (class_id, membership_id) DO NOTHING
          RETURNING membership_id AS "membershipId"`,
         [school.organization_id, id, parsed.data.membershipId, parsed.data.memberType],
@@ -135,11 +144,25 @@ export async function POST(request: Request, { params }: Params) {
       if (inserted.rowCount === 0) {
         const existing = await getPool().query(
           `SELECT 1 FROM edu_class_members
-            WHERE organization_id = $1 AND class_id = $2 AND membership_id = $3`,
+            WHERE organization_id = $1 AND class_id = $2 AND membership_id = $3
+            AND EXISTS (
+              SELECT 1 FROM edu_memberships m
+               WHERE m.organization_id = $1 AND m.id = $3
+                 AND m.status = 'active' AND m.role = $4
+                 AND (
+                   $4 <> 'student'
+                   OR (
+                     m.identity_source IN ('school_sso', 'school_sis')
+                     AND m.identity_issuer IS NOT NULL
+                     AND m.identity_subject IS NOT NULL
+                     AND m.identity_verified_at IS NOT NULL
+                   )
+                 )
+            )`,
           [school.organization_id, id, parsed.data.membershipId],
         );
         if (existing.rowCount === 0) {
-          return ownerApiError('MEMBER_NOT_FOUND', 404, '找不到该学校中对应类型的有效成员', responseHeaders);
+          return ownerApiError('MEMBER_NOT_FOUND', 404, '找不到该学校中对应类型的有效成员，或学生身份尚未通过学校可信身份系统核验', responseHeaders);
         }
       }
       return withOwnerResponseHeaders(
