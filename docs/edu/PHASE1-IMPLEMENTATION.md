@@ -241,3 +241,13 @@ The repository currently contains the opt-in code and schema, but this session d
 - The vendor's SSE stream is parsed by blank-line-delimited frames and JSON `data:` payloads; the parser does not assume that HTTP chunks align with SSE events. A durable job/event store and reconnect behavior remain to be implemented at the Edu API boundary.
 - The app ID and secret pasted into the conversation are not embedded in the repository. Rotate the exposed secret before configuring the deployment.
 - No live API call, database migration, build, lint, or automated test has been run for this integration foundation.
+
+
+## Paper analysis job foundation (migration 009)
+
+- Added `db/migrations/009_edu_paper_analysis_jobs.sql`: school-tenant-scoped paper-analysis jobs plus an append-only SSE event journal. Job rows bind class, published course, trusted student membership, and initiating teacher membership; events are tenant-scoped and ordered per job.
+- Added `POST /api/edu/paper-analysis/jobs`: requires a verified principal mapped to exactly one active teacher membership. The selected class must be active; the student must have a verified school identity and active membership in that class; the course must be published and assigned to that class; and the initiating teacher must be an active teacher member of that class.
+- The client-provided student membership ID is used only as a teacher-selected target within an already-authorized class. It is not accepted as proof of the caller's identity. The vendor is not sent a student ID.
+- Job creation returns an internal job ID and a generated vendor session ID. The current slice does not upload images or start vendor processing; those operations require the school's approved private image-storage URL flow and confirmation of the vendor's exact signing/header contract.
+- Important contract limitation: the screenshots currently available show the image-registration fields and parts of the result/event schema, but do not expose the complete authentication/signature specification or all request/response examples. The adapter's HMAC/header construction must be checked against the complete vendor authentication section before enabling production calls. No live vendor request has been made.
+- No migration has been applied to a live database, and no build, typecheck, lint, or automated tests have been run in this environment.
