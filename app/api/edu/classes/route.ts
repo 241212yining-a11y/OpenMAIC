@@ -6,6 +6,7 @@ import { apiSuccess } from '@/lib/server/api-response';
 import { ownerApiError, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
+import { MAX_COMMAND_BODY_BYTES, readJsonBody } from '@/lib/server/generation/run/input';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -85,13 +86,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   return withRequestOwner(request, async (principal, responseHeaders) => {
-    let raw: unknown;
-    try {
-      raw = await request.json();
-    } catch {
-      return ownerApiError('INVALID_JSON', 400, '请求内容不是有效 JSON', responseHeaders);
-    }
-    const parsed = createSchema.safeParse(raw);
+    const body = await readJsonBody(request, MAX_COMMAND_BODY_BYTES);
+    if (!body.ok) return ownerApiError('INVALID_REQUEST', body.status, body.message, responseHeaders);
+    const parsed = createSchema.safeParse(body.value);
     if (!parsed.success) return ownerApiError('INVALID_INPUT', 400, '请填写有效的班级名称、年级和学年', responseHeaders);
 
     try {
