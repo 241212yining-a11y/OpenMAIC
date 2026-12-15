@@ -326,3 +326,15 @@ Product requirement: learning analytics must be organized by the actual Chinese 
 - Evidence joins the exact course version whose outline identifies the same native stage ID. Evidence is inserted in the same transaction as the student learning record or teacher review. Zero-point questions are skipped because the evidence score constraint requires a positive denominator.
 - Prerequisites: apply migrations 011-014; the course version must already be pinned to an active, authorized textbook edition in `edu_course_version_textbook_editions`. The catalog import UI currently creates draft catalog entries; catalog approval/activation and teacher-facing course-version textbook binding remain follow-up work. No fabricated textbook content is included.
 - No database migration, build, typecheck, lint, automated test suite, or end-to-end evidence flow was run during this change. Treat the new schema/API/UI as committed development code pending validation in a configured environment.
+
+
+## Catalog approval and course-version textbook binding (migrations 015-016)
+
+- Added migration 015 to enforce at most one primary textbook edition per school course version. Existing duplicate primary bindings are normalized deterministically before the unique partial index is created.
+- Added a platform-admin-only curriculum-standard review endpoint and audit journal (migration 016). Standards remain draft until explicitly activated or retired.
+- Added a platform-admin-only textbook edition status endpoint with an append-only status audit (migration 015). An edition linked to a curriculum standard cannot be activated until that standard is active.
+- Extended the catalog administration screen to review/activate or retire curriculum standards and textbook editions. Catalog imports remain drafts; imported content is not silently approved.
+- Added tenant-scoped course-version textbook binding APIs. Only the verified course owner or the school's administrator can bind an active catalog edition; the API enforces one primary edition transactionally and supports reading current bindings.
+- Updated the teacher question-taxonomy workflow to list active catalog editions, explicitly bind a selected edition to the selected course version, and only then permit question-to-knowledge-node tagging.
+- These additions complete the software workflow from imported draft catalog to reviewed curriculum standard, reviewed textbook edition, course-version pinning and teacher-confirmed assessment mappings. They do not supply textbook data: authorized Chinese curriculum/textbook datasets still need to be imported and reviewed.
+- Migrations 015-016 have not been executed against a database. No build, typecheck, lint, automated test, or end-to-end UI/database validation has been run in this GitHub-only session.
