@@ -103,9 +103,26 @@ export async function POST(request: Request) {
   if (!sameOriginRequest(request)) return Response.json({ error: '请求来源校验失败' }, { status: 403 });
   return withRequestOwner(request, async (principal, headers) => {
     if (!isPlatformAdmin(principal)) return ownerApiError('PLATFORM_ADMIN_REQUIRED',403,'需要平台级目录管理员授权',headers);
-    let raw: string;
-    try { raw=await request.text(); } catch { return ownerApiError('INVALID_BODY',400,'无法读取导入文件',headers); }
-    if (Buffer.byteLength(raw,'utf8') > 5 * 1024 * 1024) return ownerApiError('PAYLOAD_TOO_LARGE',413,'目录文件不能超过 5 MB',headers);
+    const reader=request.body?.getReader();
+    if (!reader) return ownerApiError('INVALID_BODY',400,'导入文件为空',headers);
+    const chunks: Uint8Array[]=[];
+    let byteLength=0;
+    try {
+      while (true) {
+        const part=await reader.read();
+        if (part.done) break;
+        byteLength+=part.value.byteLength;
+        if (byteLength > 5 * 1024 * 1024) {
+          await reader.cancel();
+          return ownerApiError('PAYLOAD_TOO_LARGE',413,'目录文件不能超过 5 MB',headers);
+        }
+        chunks.push(part.value);
+      }
+    } catch { return ownerApiError('INVALID_BODY',400,'无法读取导入文件',headers); }
+    const bytes=new Uint8Array(byteLength);
+    let offset=0;
+    for (const chunk of chunks) { bytes.set(chunk,offset); offset+=chunk.byteLength; }
+    const raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
     let input: unknown;
     try { input=JSON.parse(raw); } catch { return ownerApiError('INVALID_JSON',400,'导入文件不是有效 JSON',headers); }
     const parsed=payloadSchema.safeParse(input);
