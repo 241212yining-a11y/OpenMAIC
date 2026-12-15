@@ -25,13 +25,16 @@ UPDATE edu_student_quiz_attempts
        final_total = CASE WHEN needs_teacher_review THEN NULL ELSE objective_total END
  WHERE final_earned IS NULL AND final_total IS NULL;
 
+CREATE UNIQUE INDEX IF NOT EXISTS edu_student_quiz_attempts_tenant_id_uidx
+  ON edu_student_quiz_attempts (organization_id, id);
+
 CREATE TABLE IF NOT EXISTS edu_student_learning_records (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id UUID NOT NULL,
   course_id UUID NOT NULL,
   class_id UUID NOT NULL,
   student_membership_id UUID NOT NULL,
-  quiz_attempt_id UUID NOT NULL UNIQUE REFERENCES edu_student_quiz_attempts(id) ON DELETE CASCADE,
+  quiz_attempt_id UUID NOT NULL UNIQUE,
   activity_type TEXT NOT NULL DEFAULT 'quiz'
     CHECK (activity_type IN ('quiz')),
   objective_earned NUMERIC(10,2) NOT NULL DEFAULT 0,
@@ -42,6 +45,8 @@ CREATE TABLE IF NOT EXISTS edu_student_learning_records (
     CHECK (review_status IN ('pending', 'reviewed', 'not_required')),
   completed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (organization_id, quiz_attempt_id)
+    REFERENCES edu_student_quiz_attempts (organization_id, id) ON DELETE CASCADE,
   FOREIGN KEY (organization_id, course_id)
     REFERENCES edu_courses (organization_id, id) ON DELETE CASCADE,
   FOREIGN KEY (organization_id, class_id)
@@ -54,6 +59,15 @@ CREATE TABLE IF NOT EXISTS edu_student_learning_records (
     OR (final_earned >= 0 AND final_total >= 0 AND final_earned <= final_total)
   )
 );
+
+
+INSERT INTO edu_student_learning_records
+  (organization_id,course_id,class_id,student_membership_id,quiz_attempt_id,
+   objective_earned,objective_total,final_earned,final_total,review_status,completed_at,updated_at)
+SELECT organization_id,course_id,class_id,student_membership_id,id,
+       objective_earned,objective_total,final_earned,final_total,review_status,submitted_at,now()
+  FROM edu_student_quiz_attempts
+ON CONFLICT (quiz_attempt_id) DO NOTHING;
 
 CREATE INDEX IF NOT EXISTS edu_student_learning_records_class_time_idx
   ON edu_student_learning_records (organization_id, class_id, completed_at DESC);
