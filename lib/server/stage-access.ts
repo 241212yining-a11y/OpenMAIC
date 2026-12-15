@@ -132,3 +132,37 @@ export async function resolveStageAccess(
   if (!access || access.deletedAt !== null) return null;
   return access;
 }
+
+/**
+ * Whether a native stage is registered as an Edu school course.
+ *
+ * Edu courses are school-private and must never be sent through OpenMAIC's
+ * public publish flow. The migration is additive, so older/non-Edu installs
+ * without the linking column remain unaffected. Database errors are allowed
+ * to propagate: callers must fail closed rather than publish on uncertainty.
+ */
+export async function isEduPrivateStage(
+  stageId: string,
+  queryable?: StageAccessQueryable,
+): Promise<boolean> {
+  if (!isQueryableStageId(stageId)) return false;
+  const db = queryable ?? (await queryableFor());
+  const schema = await db.query<{ has_link_column: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1
+         FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'edu_courses'
+          AND column_name = 'native_stage_id'
+     ) AS has_link_column`,
+  );
+  if (schema.rows[0]?.has_link_column !== true) return false;
+  const result = await db.query<{ is_edu_private: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM edu_courses
+        WHERE native_stage_id = $1
+     ) AS is_edu_private`,
+    [stageId],
+  );
+  return result.rows[0]?.is_edu_private === true;
+}
