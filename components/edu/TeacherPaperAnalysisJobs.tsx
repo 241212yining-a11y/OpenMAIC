@@ -47,6 +47,8 @@ export function TeacherPaperAnalysisJobs() {
   const [loading, setLoading] = useState(true);
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [selectedJobId, setSelectedJobId] = useState('');
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -121,12 +123,37 @@ export function TeacherPaperAnalysisJobs() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error || '创建批改任务失败');
-      setNotice('批改任务已创建。下一步需要上传试卷图片；当前版本尚未开放图片上传和算法启动。');
+      setSelectedJobId(payload?.data?.jobId ?? payload?.jobId ?? '');
+      setNotice('批改任务已创建。请在下方上传试卷图片；上传后将由服务端登记到精准学。');
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '创建批改任务失败');
     } finally {
       setCreating(false);
+    }
+  }
+
+
+  async function uploadPaperImage(file: File) {
+    if (!selectedJobId) return;
+    setUploading(true);
+    setError('');
+    setNotice('');
+    try {
+      const form = new FormData();
+      form.set('file', file);
+      const response = await fetch('/api/edu/paper-analysis/jobs/' + encodeURIComponent(selectedJobId) + '/images', {
+        method: 'POST',
+        body: form,
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error || '上传或登记图片失败');
+      setNotice('图片已安全保存并完成精准学登记。可继续上传同一份试卷的其他页。');
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '上传试卷图片失败');
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -187,6 +214,7 @@ export function TeacherPaperAnalysisJobs() {
           {classId && !loadingRoster && courses.length === 0 ? <span className="text-sm text-muted-foreground">该班级暂无已发布课程，请先在课程管理中发布。</span> : null}
         </div>
         {selectedStudent && selectedCourse ? <p className="mt-3 text-xs text-muted-foreground">将为 {selectedStudent.displayName || '该学生'} 创建课程「{selectedCourse.title}」的私有批改任务。</p> : null}
+        {selectedJobId ? <div className="mt-4 rounded-lg border border-border bg-muted/30 p-3"><label className="block text-sm font-medium">上传试卷图片（JPEG / PNG / WebP，单张不超过 10 MB）<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadPaperImage(file); event.currentTarget.value = ''; }} className="mt-2 block w-full text-sm" /></label>{uploading ? <p className="mt-2 text-sm text-muted-foreground">正在上传并登记到精准学…</p> : null}<p className="mt-1 text-xs text-muted-foreground">请按试卷页序逐张上传。图片通过短时签名地址提供给批改服务，不生成永久公开链接。</p></div> : null}
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
