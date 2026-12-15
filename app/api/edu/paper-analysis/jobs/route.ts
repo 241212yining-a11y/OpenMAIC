@@ -110,7 +110,7 @@ export async function POST(request: Request) {
             AND course.id = assignment.course_id
             AND course.status = 'published'
           WHERE cls.organization_id = $1
-            AND cls.id = $1::uuid
+            AND cls.id = $12::uuid
             AND cls.status = 'active'
           RETURNING id, session_id, created_at`,
         [
@@ -125,6 +125,7 @@ export async function POST(request: Request) {
           input.knowledgeVersionId ?? null,
           input.enableStepGrading,
           input.enableAnalysis,
+          input.classId,
         ],
       );
 
