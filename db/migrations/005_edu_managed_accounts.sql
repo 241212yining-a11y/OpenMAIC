@@ -1,5 +1,5 @@
 -- School-managed username/password accounts, sessions and secret-free audit trail.
--- Password hashes live here; plaintext passwords and reset tokens never do.
+-- Password hashes live here; plaintext passwords and session tokens never do.
 -- Apply after migrations 001-004.
 
 ALTER TABLE edu_memberships
@@ -38,64 +38,18 @@ CREATE TABLE IF NOT EXISTS edu_auth_accounts (
     REFERENCES edu_memberships(organization_id, id)
 );
 
-ALTER TABLE edu_auth_accounts
-  ADD CONSTRAINT edu_auth_accounts_username_format_check
-  CHECK (username_normalized ~ '^[a-z0-9._-]{3,64}
-
-CREATE TABLE IF NOT EXISTS edu_auth_sessions (
-  token_hash TEXT PRIMARY KEY,
-  organization_id UUID NOT NULL,
-  account_id UUID NOT NULL,
-  membership_id UUID NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL,
-  revoked_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  FOREIGN KEY (organization_id, account_id)
-    REFERENCES edu_auth_accounts(organization_id, id) ON DELETE CASCADE,
-  FOREIGN KEY (organization_id, membership_id)
-    REFERENCES edu_memberships(organization_id, id) ON DELETE CASCADE
-);
-
-CREATE INDEX IF NOT EXISTS edu_auth_sessions_account_idx
-  ON edu_auth_sessions (organization_id, account_id, expires_at)
-  WHERE revoked_at IS NULL;
-
-CREATE TABLE IF NOT EXISTS edu_account_audit_events (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id UUID NOT NULL REFERENCES edu_organizations(id) ON DELETE CASCADE,
-  actor_membership_id UUID,
-  target_membership_id UUID,
-  event_type TEXT NOT NULL CHECK (event_type IN (
-    'account.created',
-    'password.reset',
-    'password.changed',
-    'account.disabled',
-    'account.enabled',
-    'sessions.revoked'
-  )),
-  outcome TEXT NOT NULL CHECK (outcome IN ('success', 'failure')),
-  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  FOREIGN KEY (organization_id, actor_membership_id)
-    REFERENCES edu_memberships(organization_id, id),
-  FOREIGN KEY (organization_id, target_membership_id)
-    REFERENCES edu_memberships(organization_id, id),
-  CHECK (jsonb_typeof(metadata) = 'object')
-);
-
-CREATE INDEX IF NOT EXISTS edu_account_audit_tenant_time_idx
-  ON edu_account_audit_events (organization_id, created_at DESC);
-
--- School-managed accounts use an immutable internal subject, never a username
--- or a client-supplied student ID, as the owner identity.
-COMMENT ON TABLE edu_auth_accounts IS
-  'School-managed login credentials. Passwords are scrypt hashes only; provider/session secrets are never stored in plaintext.';
-COMMENT ON TABLE edu_auth_sessions IS
-  'Opaque session token hashes only. Revocation and expiry are checked on every authenticated request.';
-COMMENT ON TABLE edu_account_audit_events IS
-  'Secret-free audit trail. Never place passwords, hashes, session tokens or reset secrets in metadata.';
-);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'edu_auth_accounts_username_format_check'
+       AND conrelid = 'edu_auth_accounts'::regclass
+  ) THEN
+    ALTER TABLE edu_auth_accounts
+      ADD CONSTRAINT edu_auth_accounts_username_format_check
+      CHECK (username_normalized ~ '^[a-z0-9._-]{3,64}$');
+  END IF;
+END $$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS edu_memberships_managed_identity_uidx
   ON edu_memberships (organization_id, identity_issuer, identity_subject)
@@ -149,8 +103,6 @@ CREATE TABLE IF NOT EXISTS edu_account_audit_events (
 CREATE INDEX IF NOT EXISTS edu_account_audit_tenant_time_idx
   ON edu_account_audit_events (organization_id, created_at DESC);
 
--- School-managed accounts use an immutable internal subject, never a username
--- or a client-supplied student ID, as the owner identity.
 COMMENT ON TABLE edu_auth_accounts IS
   'School-managed login credentials. Passwords are scrypt hashes only; provider/session secrets are never stored in plaintext.';
 COMMENT ON TABLE edu_auth_sessions IS
