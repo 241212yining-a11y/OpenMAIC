@@ -93,6 +93,12 @@ export async function GET(request: Request, { params }: Params) {
              ON m.organization_id = cm.organization_id AND m.id = cm.membership_id
           WHERE cm.organization_id = $1 AND cm.class_id = $2
             AND m.status = 'active'
+            AND (cm.member_type <> 'student' OR (
+              m.identity_source IN ('school_sso', 'school_sis')
+              AND m.identity_issuer IS NOT NULL
+              AND m.identity_subject IS NOT NULL
+              AND m.identity_verified_at IS NOT NULL
+            ))
           ORDER BY cm.member_type, m.display_name NULLS LAST, cm.created_at`,
         [school.organization_id, id],
       );
