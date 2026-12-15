@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { configureOwnerAuthentication, resetOwnerAuthenticationForTests } from './registry';
-import { resolveRequestOwner } from './resolve';
-import type { OwnerAuthMethod, OwnerPrincipal } from './types';
+import { configureOwnerAuthentication, resetOwnerAuthenticationForTests } from '@/lib/server/identity/registry';
+import { resolveRequestOwner } from '@/lib/server/identity/resolve';
+import type { OwnerAuthMethod, OwnerPrincipal } from '@/lib/server/identity/types';
 
 afterEach(() => {
   resetOwnerAuthenticationForTests();
