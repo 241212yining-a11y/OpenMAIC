@@ -129,3 +129,14 @@ The education SQL migration must be applied before enabling this endpoint. The e
 - No specific SAML/OIDC/SIS vendor has been assumed. Until the school selects and configures its identity provider and the trusted server-side provisioning adapter, student access remains fail-closed. Existing manually created student rows remain unverified.
 - Student classroom access is not implemented by this change. Before it is enabled, a separate Edu authorization service must verify the verified student principal, active school membership, class membership, explicit course publication, class-course assignment and private classroom ownership on every request. A native stage ID alone must never grant access.
 - Apply migrations 001 through 004 in order. No live migration, build, lint, automated test or school SSO end-to-end test has been run in this GitHub-only session.
+
+
+## Managed accounts and integrated teaching modules
+
+- Product decision: student and teacher accounts are centrally provisioned by authorized school administrators. There is no public school registration or student self-registration.
+- The detailed product and security contract is documented in `docs/edu/MANAGED-ACCOUNTS-AND-TEACHING-MODULES.md`.
+- The unified teacher course workspace will support six attachable modules: AI-assisted interactive courseware, exercise-document assessment, teacher PPT optimization, spaced practice, group discussion and embedded video.
+- All six modules remain teacher-reviewed drafts until explicitly approved and published. A class-course assignment is not publication.
+- The existing upstream identity architecture requires a deployment-provided host authentication method (`lib/server/identity/host/README.md`). Account provisioning must be integrated with a selected trusted authentication provider; do not create a parallel password/login flow or accept student IDs from the browser as proof of identity.
+- Before student runtime is implemented, audit and guard every native classroom read, scene/manifest/media route, export and public-share path. Edu stages remain private tenant assets and must never be published to the public OpenMAIC course library.
+- This commit records the product/security contract only. No account provisioning API, login provider, module runtime or classroom publication endpoint is enabled by this document.
