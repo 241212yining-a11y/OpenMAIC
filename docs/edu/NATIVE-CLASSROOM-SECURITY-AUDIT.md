@@ -47,3 +47,25 @@ The one-time bootstrap script (`pnpm edu:bootstrap-admin`), school account manag
 - Source files were inspected on the `openmaic-edu` branch.
 - The code changes above were committed to that branch.
 - No automated tests, typecheck, build, live database migration, or live request/security test was run in this GitHub-only session.
+
+
+## Follow-up implementation — explicit class publication and student read adapter
+
+The next security slice adds an explicit publication lifecycle without opening the generic native classroom routes:
+
+1. Migration `006_edu_class_publication.sql` adds `edu_class_course_publications`. A class/course assignment alone remains insufficient; publication is a separate row and is removed when the course is unpublished from that class.
+2. `POST /api/edu/courses/[id]/approval` allows the owning teacher to submit a draft for review. Only a school administrator can approve a course (moving `review` to `published`) or return it to draft.
+3. `POST|DELETE /api/edu/classes/[id]/courses/[courseId]/publication` lets a class teacher or school administrator publish/revoke an already-approved course for one class. A teacher can only publish their own course.
+4. `GET /api/edu/student/courses` lists only courses with an active class membership, assignment, explicit publication, active class, and approved course state. Student identity is resolved from the verified host principal and trusted membership mapping.
+5. `GET /api/edu/classroom/[stageId]` is a dedicated server adapter. It checks the trusted student, class membership, publication row, approved course, active tenant, private native stage metadata and server-resolved native owner before loading the document through the owner's native document store. The stage id is not a bearer token.
+6. `/api/classroom-media/[classroomId]/...` now checks Edu-linked stages against the same server-side publication/access resolver before streaming media. Non-Edu legacy media keeps its existing path; Edu-linked media fails closed when the resolver cannot authorize it. The owner teacher can still preview their own private course media.
+
+The publication foreign key is backed by a unique tenant/class/course index added in migration 006. Do not skip migration 006.
+
+## Remaining gates
+
+- This is not yet a complete student classroom runtime. The native `/classroom/[id]` shell and generic `/api/stages/*` routes remain owner-scoped and are not the student UI/API. Student clients must use the Edu adapter; do not link students to the native classroom URL.
+- The Edu adapter currently exposes a read-only document response. Scene interaction writes, quiz submissions, discussion messages, group membership, learning analytics, and teacher dashboards still need separate tenant-aware routes and data models.
+- Review all other native content-bearing surfaces (including imports, attachments, audio, generated assets and export providers) before enabling the learner runtime. Video export job endpoints are owner-bound, but the broader export pipeline has not been penetration-tested for Edu documents.
+- Add route/integration tests for anonymous callers, foreign tenant, foreign class, unassigned class, unpublished class-course pair, unapproved course, revoked publication, revoked membership, disabled account, duplicate native-stage links and direct media URL access.
+- Migration 006 has not been executed against a live database. No tests, typecheck or build are claimed as passing.
