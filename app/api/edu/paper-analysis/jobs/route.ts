@@ -129,8 +129,8 @@ export async function POST(request: Request) {
         ],
       );
 
-      // School admins may manage the school, but only a teacher assigned to the
-      // selected class can initiate a student-specific paper analysis job.
+      // Only a teacher assigned to the selected class can initiate a
+      // student-specific paper analysis job.
       if (result.rowCount !== 1) {
         return ownerApiError('CLASS_STUDENT_COURSE_SCOPE_MISMATCH', 404, '班级、学生或已发布课程不存在，或当前教师无权操作', headers);
       }
