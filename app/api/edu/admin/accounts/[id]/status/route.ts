@@ -4,7 +4,11 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ownerApiError, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
-import { getEduPool, resolveSchoolAdmin, sameOriginRequest } from '@/lib/server/edu/managed-accounts';
+import {
+  getEduPool,
+  resolveSchoolAdmin,
+  sameOriginRequest,
+} from '@/lib/server/edu/managed-accounts';
 import { MAX_START_BODY_BYTES, readJsonBody } from '@/lib/server/generation/run/input';
 
 export const runtime = 'nodejs';
@@ -22,14 +26,24 @@ export async function POST(request: Request, { params }: Params) {
 
   return withRequestOwner(request, async (principal, responseHeaders) => {
     const admin = await resolveSchoolAdmin(principal);
-    if (!admin) return ownerApiError('SCHOOL_ADMIN_REQUIRED', 403, '仅学校管理员可以管理本校账号状态', responseHeaders);
+    if (!admin) {
+      return ownerApiError(
+        'SCHOOL_ADMIN_REQUIRED',
+        403,
+        '仅学校管理员可以管理本校账号状态',
+        responseHeaders,
+      );
+    }
     const { id: targetMembershipId } = await params;
     const client = await getEduPool().connect();
     try {
       await client.query('BEGIN');
       // Serialize school account-status changes so concurrent admin actions
       // cannot disable the last two administrators at the same time.
-      await client.query(`SELECT pg_advisory_xact_lock(hashtext('edu-account-status'), hashtext($1))`, [admin.organization_id]);
+      await client.query(
+        `SELECT pg_advisory_xact_lock(hashtext('edu-account-status'), hashtext($1))`,
+        [admin.organization_id],
+      );
       const target = await client.query<{ account_id: string; username: string; role: string }>(
         `SELECT a.id AS account_id, a.username, m.role
            FROM edu_auth_accounts AS a
@@ -61,7 +75,9 @@ export async function POST(request: Request, { params }: Params) {
         }
       }
       await client.query(
-        `UPDATE edu_auth_accounts SET status = $3, updated_at = now() WHERE id = $1 AND organization_id = $2`,
+        `UPDATE edu_auth_accounts
+            SET status = $3, updated_at = now()
+          WHERE id = $1 AND organization_id = $2`,
         [account.account_id, admin.organization_id, parsed.data.status],
       );
       await client.query(
@@ -89,12 +105,21 @@ export async function POST(request: Request, { params }: Params) {
           admin.id,
           targetMembershipId,
           disabled ? 'account.disabled' : 'account.enabled',
-          JSON.stringify({ username: account.username, classMembershipsCleared: disabled, sessionsRevoked: disabled }),
+          JSON.stringify({
+            username: account.username,
+            classMembershipsCleared: disabled,
+            sessionsRevoked: disabled,
+          }),
         ],
       );
       await client.query('COMMIT');
       return withOwnerResponseHeaders(
-        NextResponse.json({ success: true, status: parsed.data.status, classMembershipsCleared: disabled, sessionsRevoked: disabled }),
+        NextResponse.json({
+          success: true,
+          status: parsed.data.status,
+          classMembershipsCleared: disabled,
+          sessionsRevoked: disabled,
+        }),
         responseHeaders,
       );
     } catch (error) {
