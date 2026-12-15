@@ -330,7 +330,7 @@ export function ManagedAccountAdmin() {
                           >
                             重置密码
                           </button>
-                          {account.status === 'active' && account.accountStatus !== 'disabled' ? (
+                          {account.status === 'active' && account.accountStatus === 'active' ? (
                             <button
                               type="button"
                               disabled={isBusy}
