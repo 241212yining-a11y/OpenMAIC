@@ -8,6 +8,8 @@ import {
 } from '@/lib/server/classroom-storage';
 import { parseRangeHeader } from '@/lib/server/http-range';
 import { readStageAccessIncludingDeleted } from '@/lib/server/stage-access';
+import { resolveEduStageStudentAccess } from '@/lib/server/edu/classroom-access';
+import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import { createLogger } from '@/lib/logger';
 
 const log = createLogger('ClassroomMedia');
@@ -31,30 +33,20 @@ function toWebStream(stream: ReadStream): ReadableStream {
   });
 }
 
-export async function GET(
+async function serveMedia(
   req: NextRequest,
-  { params }: { params: Promise<{ classroomId: string; path: string[] }> },
+  classroomId: string,
+  pathSegments: string[],
+  responseHeaders: Headers,
 ) {
-  const { classroomId, path: pathSegments } = await params;
-
-  // Validate classroomId
-  if (!isValidClassroomId(classroomId)) {
-    return NextResponse.json(
-      { error: 'Invalid classroom ID' },
-      { status: 400, headers: ERROR_CACHE_HEADERS },
-    );
-  }
-
-  // Validate path segments — no traversal
   const joined = pathSegments.join('/');
-  if (joined.includes('..') || pathSegments.some((s) => s.includes('\0'))) {
+  if (joined.includes('..') || pathSegments.some((segment) => segment.includes('\\0'))) {
     return NextResponse.json(
       { error: 'Invalid path' },
       { status: 400, headers: ERROR_CACHE_HEADERS },
     );
   }
 
-  // Only allow media/ and audio/ subdirectories
   const subDir = pathSegments[0];
   if (subDir !== 'media' && subDir !== 'audio') {
     return NextResponse.json(
@@ -67,17 +59,14 @@ export async function GET(
   const resolvedBase = path.resolve(CLASSROOMS_DIR, classroomId);
 
   try {
-    // Media reads are capability-by-id. Only a tombstone revokes that
-    // capability; legacy media folders may have no database row.
-    const access = await readStageAccessIncludingDeleted(classroomId);
-    if (access !== null && access.deletedAt !== null) {
+    const nativeAccess = await readStageAccessIncludingDeleted(classroomId);
+    if (nativeAccess !== null && nativeAccess.deletedAt !== null) {
       return NextResponse.json(
         { error: 'Not found' },
         { status: 404, headers: ERROR_CACHE_HEADERS },
       );
     }
 
-    // Resolve symlinks and verify the real path stays within the classroom dir
     const realPath = await fs.realpath(filePath);
     if (!realPath.startsWith(resolvedBase + path.sep) && realPath !== resolvedBase) {
       return NextResponse.json(
@@ -96,9 +85,6 @@ export async function GET(
 
     const ext = path.extname(realPath).toLowerCase();
     const contentType = classroomMediaMimeType(ext) ?? 'application/octet-stream';
-
-    // Range requests enable progressive playback and seeking for hosted media
-    // (e.g. <video> streams the moov atom first, then fetches on seek).
     const range = parseRangeHeader(req.headers.get('range'), stat.size);
 
     if (range.kind === 'unsatisfiable') {
@@ -121,11 +107,11 @@ export async function GET(
           'Content-Length': String(range.end - range.start + 1),
           'Content-Range': `bytes ${range.start}-${range.end}/${stat.size}`,
           'Accept-Ranges': 'bytes',
+          ...Object.fromEntries(responseHeaders),
         },
       });
     }
 
-    // Stream the file to avoid loading large videos into memory
     return new NextResponse(toWebStream(createReadStream(realPath)), {
       status: 200,
       headers: {
@@ -133,6 +119,7 @@ export async function GET(
         'Content-Type': contentType,
         'Content-Length': String(stat.size),
         'Accept-Ranges': 'bytes',
+        ...Object.fromEntries(responseHeaders),
       },
     });
   } catch (error) {
@@ -151,4 +138,32 @@ export async function GET(
       { status: 500, headers: ERROR_CACHE_HEADERS },
     );
   }
+}
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ classroomId: string; path: string[] }> },
+) {
+  const { classroomId, path: pathSegments } = await params;
+  if (!isValidClassroomId(classroomId)) {
+    return NextResponse.json(
+      { error: 'Invalid classroom ID' },
+      { status: 400, headers: ERROR_CACHE_HEADERS },
+    );
+  }
+
+  // Always resolve the server principal before deciding whether this is an
+  // Edu stage. For Edu-linked stages, the stage id is not a bearer capability:
+  // a trusted student must have an active class membership and an explicit
+  // publication row. Legacy non-Edu media retains its upstream behavior.
+  return withRequestOwner(req, async (principal, responseHeaders) => {
+    const eduAccess = await resolveEduStageStudentAccess(principal, classroomId);
+    if (eduAccess !== null && (!eduAccess.allowed || !eduAccess.ownerId)) {
+      return NextResponse.json(
+        { error: 'Not found' },
+        { status: 404, headers: { ...ERROR_CACHE_HEADERS, ...Object.fromEntries(responseHeaders) } },
+      );
+    }
+    return serveMedia(req, classroomId, pathSegments, responseHeaders);
+  });
 }
