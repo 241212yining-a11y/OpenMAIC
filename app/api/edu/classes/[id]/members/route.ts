@@ -131,7 +131,7 @@ export async function POST(request: Request, { params }: Params) {
             AND (
               $4 <> 'student'
               OR (
-                m.identity_source IN ('school_sso', 'school_sis')
+                m.identity_source IN ('school_sso', 'school_sis', 'school_managed')
                 AND m.identity_issuer IS NOT NULL
                 AND m.identity_subject IS NOT NULL
                 AND m.identity_verified_at IS NOT NULL
@@ -152,7 +152,7 @@ export async function POST(request: Request, { params }: Params) {
                  AND (
                    $4 <> 'student'
                    OR (
-                     m.identity_source IN ('school_sso', 'school_sis')
+                     m.identity_source IN ('school_sso', 'school_sis', 'school_managed')
                      AND m.identity_issuer IS NOT NULL
                      AND m.identity_subject IS NOT NULL
                      AND m.identity_verified_at IS NOT NULL
