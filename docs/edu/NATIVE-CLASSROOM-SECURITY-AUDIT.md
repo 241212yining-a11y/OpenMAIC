@@ -90,3 +90,11 @@ This is intentionally a read-only teaching surface. Quiz options are currently d
 - Test answer-key stripping at the API boundary with real slide and quiz fixtures. The client-only rendering is not a security boundary; the server serializer is.
 - Verify generated image/audio/video asset refs resolve correctly for a trusted student in a published class, and fail after publication revocation. Verify `Cache-Control: private, no-store` on the Edu document, student media, and asset responses.
 - No live database migration, automated test, typecheck, build, or end-to-end request was executed during this GitHub-only implementation session. No CI workflow run or status is available for the latest branch head.
+
+## Student quiz submissions and teacher results
+
+- Migration `007_edu_student_quiz_attempts.sql` stores school-scoped submissions with server-derived student membership, course/class linkage, idempotent attempt IDs, objective grading summary and a teacher-review flag. Apply it after migrations 001–006.
+- `POST /api/edu/classroom/[stageId]/quiz-attempts` resolves the student from the verified request principal, rechecks the active class publication, loads the teacher-owned quiz document server-side, validates submitted question IDs and grades objective questions on the server. It never accepts a client-supplied student or organization ID.
+- `GET /api/edu/courses/[id]/quiz-results` is restricted to the course-owning teacher, a teacher currently assigned to one of the course's classes, or a school administrator in the same tenant. It returns submitted answers and score/review status, but no answer keys; the native stage must still match its recorded owner and remain private.
+- `components/edu/StudentClassroomViewer.tsx` provides student answer inputs and submission feedback. `components/edu/SchoolCourseLibrary.tsx` adds a teacher-side result view with class, student display name, scene, score, submission time and per-question answer detail. Short answers remain teacher-review items; the current view does not yet support entering a teacher grade or feedback.
+- The quiz route and UI have been committed, but migration 007, build, automated route tests, and an end-to-end school identity test have not been run. Do not enable real-student quiz submissions until those checks pass.
