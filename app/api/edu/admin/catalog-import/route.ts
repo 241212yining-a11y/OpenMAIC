@@ -7,6 +7,7 @@ import { apiSuccess } from '@/lib/server/api-response';
 import { ownerApiError, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
+import { sameOriginRequest } from '@/lib/server/edu/managed-accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -99,6 +100,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!sameOriginRequest(request)) return Response.json({ error: '请求来源校验失败' }, { status: 403 });
   return withRequestOwner(request, async (principal, headers) => {
     if (!isPlatformAdmin(principal)) return ownerApiError('PLATFORM_ADMIN_REQUIRED',403,'需要平台级目录管理员授权',headers);
     let raw: string;
