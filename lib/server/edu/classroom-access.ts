@@ -52,7 +52,7 @@ export async function resolveEduStageStudentAccess(
     '       c.title AS "courseTitle",',
     '       c.organization_id AS "organizationId",',
     '       owner.upstream_user_id AS "ownerId",',
-    "       (principal_membership.role = 'student') AS \"isStudent\",
+    "       COALESCE(principal_membership.role = 'student', false) AS \"isStudent\",
     '       (',
     "         o.status = 'active'",
     '         AND owner.id IS NOT NULL',
