@@ -2,7 +2,11 @@ import 'server-only';
 
 import { Pool } from 'pg';
 import { apiSuccess } from '@/lib/server/api-response';
-import { ownerApiError, ownerNotFound, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
+import {
+  ownerApiError,
+  ownerNotFound,
+  withOwnerResponseHeaders,
+} from '@/lib/server/agent-runtime/route-response';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
 
@@ -155,7 +159,12 @@ async function changePublication(
       }
     } catch (error) {
       console.error('[edu] class course publication change failed', error);
-      return ownerApiError('EDU_CLASS_PUBLICATION_FAILED', 503, '班级课程发布状态更新失败，请检查学校数据库配置', responseHeaders);
+      return ownerApiError(
+        'EDU_CLASS_PUBLICATION_FAILED',
+        503,
+        '班级课程发布状态更新失败，请检查学校数据库配置',
+        responseHeaders,
+      );
     }
   });
 }
