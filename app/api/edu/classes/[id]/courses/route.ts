@@ -51,6 +51,9 @@ export async function GET(request: Request, { params }: Params) {
       const r = await getPool().query(
         `SELECT c.id AS "courseId",c.title,c.subject,c.grade_label AS "grade",
           c.duration_minutes AS "durationMinutes",c.status,cc.created_at AS "assignedAt",
+          EXISTS (SELECT 1 FROM edu_class_course_publications p
+            WHERE p.organization_id=cc.organization_id AND p.class_id=cc.class_id
+              AND p.course_id=cc.course_id) AS "isPublishedToClass",
           v.version_number AS "latestVersion"
          FROM edu_class_courses cc JOIN edu_courses c
           ON c.organization_id=cc.organization_id AND c.id=cc.course_id
