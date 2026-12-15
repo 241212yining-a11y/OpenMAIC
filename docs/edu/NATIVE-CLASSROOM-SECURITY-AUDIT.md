@@ -34,9 +34,13 @@ This audit traces the native document owner boundary, classroom page entry, stag
 - Add automated tests for anonymous access, foreign owner, foreign tenant, unassigned class, unpublished course, revoked membership, disabled account, and direct scene/media URL access before enabling learner runtime.
 - The generic OpenMAIC publish guard protects stages already linked to `edu_courses`. It does not replace the need for a single controlled Edu stage-creation/registration workflow and review of every other route that can expose native stage content.
 
-## Managed account implementation dependency
+## Managed account implementation
 
-The upstream owner identity seam deliberately requires a deployment-provided authentication method registered from `instrumentation.ts`. No host provider is configured in this repository. Therefore username/password provisioning and password reset must be implemented as an adapter to the selected trusted provider, not as a standalone password system in Edu routes. The confirmed default remains administrator-issued username + temporary password, forced change on first login, and tenant-scoped administrator reset with session revocation and audit.
+A first-party school-managed provider has now been added as an adapter to the existing OpenMAIC `OwnerAuthMethod` seam (not as a second identity resolver). It is opt-in via `EDU_MANAGED_AUTH_ENABLED=true`, and requires migrations 001–005 plus server-only `EDU_AUTH_PEPPER` (at least 32 characters). Login uses school code + username + password; session tokens are opaque, stored only as SHA-256 hashes, expire after eight hours and are checked against active account, membership and organization state on each request. The initial password is forced to rotate before other authenticated APIs are allowed.
+
+School-admin APIs now create teacher/student accounts, reset passwords and disable/enable accounts within the administrator's own organization. New temporary passwords are returned once to the authorized admin with `Cache-Control: no-store`; passwords are scrypt-hashed and never written to audit metadata. Reset revokes sessions; disable revokes sessions and removes class memberships. Re-enabling does not restore class membership.
+
+The first school administrator bootstrap, administrator UI, comprehensive login abuse controls, automated tests and a full native route inventory remain outstanding. Do not enable the feature flag or student classroom access until those are completed.
 
 ## Verification status
 
