@@ -225,7 +225,14 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * ordinary OpenMAIC viewers, but Edu media must be re-authorized against
  * current student membership and explicit class publication on every read.
  */
-async function withEduStudentAssetReadGate(
+/**
+ * Narrow generic asset reads whenever the asset belongs to an Edu-linked
+ * stage. The ordinary owner-asset store permits capability-by-id reads for
+ * legacy OpenMAIC courses; an Edu course is private and must instead re-check
+ * its verified owner or the student's current class publication on every
+ * direct, HEAD, or indirect byte read.
+ */
+async function withEduAssetReadGate(
   store: AssetStore,
   principal: OwnerPrincipal,
   queryable: Queryable,
@@ -235,59 +242,35 @@ async function withEduStudentAssetReadGate(
   if ((request.method !== 'GET' && request.method !== 'HEAD') || !path.startsWith('/assets/')) {
     return store;
   }
-  if (principal.kind !== 'user' || principal.assurance !== 'verified') return store;
-
-  let isEduStudent = false;
-  try {
-    const identity = await queryable.query<{ is_edu_student: boolean }>(
-      [
-        'SELECT EXISTS (',
-        '  SELECT 1',
-        '    FROM edu_memberships m',
-        '   WHERE m.upstream_user_id = $1',
-        "     AND m.role = 'student'",
-        "     AND m.identity_source IN ('school_sso', 'school_sis', 'school_managed')",
-        '     AND m.identity_issuer IS NOT NULL',
-        '     AND m.identity_subject IS NOT NULL',
-        '     AND m.identity_verified_at IS NOT NULL',
-        ') AS is_edu_student',
-      ].join('\n'),
-      [principal.ownerId],
-    );
-    isEduStudent = identity.rows[0]?.is_edu_student === true;
-  } catch (error) {
-    // Before migrations 001–004 no trusted Edu identity exists, so the
-    // existing OpenMAIC asset behavior remains unchanged. Other DB errors
-    // must fail the read rather than silently bypassing the Edu gate.
-    const code = (error as { code?: unknown })?.code;
-    if (code === '42P01' || code === '42703') return store;
-    throw error;
-  }
-  if (!isEduStudent) return store;
 
   async function mayRead(ref: string): Promise<boolean> {
-    // A user with both student and staff memberships may still read assets
-    // in their own partition.
-    const ownership = await queryable.query<{ principal: string }>(
-      'SELECT principal FROM asset_entries WHERE id = $1 LIMIT 1',
-      [ref],
-    );
-    if (ownership.rows[0]?.principal === 'owner:' + principal.ownerId) return true;
+    let references;
+    try {
+      references = await queryable.query<{ stage_id: string }>(
+        [
+          'SELECT DISTINCT refs.stage_id',
+          '  FROM document_asset_refs refs',
+          '  JOIN edu_courses courses ON courses.native_stage_id = refs.stage_id',
+          ' WHERE refs.asset_id = $1',
+          ' ORDER BY refs.stage_id',
+          ' LIMIT 50',
+        ].join('\n'),
+        [ref],
+      );
+    } catch (error) {
+      // Migrations 001/002 add the Edu course link. Before those tables exist
+      // there can be no Edu-linked native stage; preserve legacy OpenMAIC
+      // asset behavior. Once a link is discoverable, all publication checks
+      // below must succeed or the read is refused.
+      const code = (error as { code?: unknown })?.code;
+      if (code === '42P01' || code === '42703') return true;
+      throw error;
+    }
+    if (references.rows.length === 0) return true;
 
-    const references = await queryable.query<{ stage_id: string }>(
-      [
-        'SELECT DISTINCT refs.stage_id',
-        '  FROM document_asset_refs refs',
-        '  JOIN edu_courses courses ON courses.native_stage_id = refs.stage_id',
-        ' WHERE refs.asset_id = $1',
-        ' ORDER BY refs.stage_id',
-        ' LIMIT 50',
-      ].join('\n'),
-      [ref],
-    );
     for (const reference of references.rows) {
       const access = await resolveEduStageStudentAccess(principal, reference.stage_id);
-      if (access?.isStudent && access.allowed && access.ownerId) return true;
+      if (access?.allowed && access.ownerId) return true;
     }
     return false;
   }
@@ -404,7 +387,7 @@ async function createPersistenceHandler(
     validateScene: validateAppScene,
     validateStage: validateAppStage,
     payloadValidators: APP_RUNTIME_PAYLOAD_VALIDATORS,
-    assetStore: await withEduStudentAssetReadGate(
+    assetStore: await withEduAssetReadGate(
       createOwnerAssetStore(assetStore, {
         ownerId,
         queryable: pool,
