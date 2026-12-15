@@ -175,3 +175,20 @@ The education SQL migration must be applied before enabling this endpoint. The e
 - Temporary passwords are random, one-time display values delivered by the administrator. Passwords are stored as salted scrypt hashes with a server-only pepper. Sessions are opaque token hashes, eight-hour expiry, and revocation on reset/disable. Disabling also removes class memberships; re-enabling requires class assignment again.
 - Added unit coverage in `lib/server/edu/managed-accounts.test.ts`; tests have not yet been run. No build, typecheck, live migration or end-to-end login test has been run.
 - Student classroom access is still not implemented. The student home page is intentionally a holding page and does not expose native stage content.
+
+
+### Managed-auth deployment configuration (not yet activated)
+
+Apply Edu migrations in order 001, 002, 003, 004, 005 using the school's approved database migration process. Then configure the following on the server only:
+
+```dotenv
+EDU_MANAGED_AUTH_ENABLED=true
+EDU_AUTH_PEPPER=<high-entropy-secret-at-least-32-characters>
+EDU_BOOTSTRAP_SCHOOL_CODE=<existing-active-school-code>
+EDU_BOOTSTRAP_ADMIN_USERNAME=<first-admin-username>
+EDU_BOOTSTRAP_ADMIN_NAME=<first-admin-display-name>
+```
+
+Run `pnpm edu:bootstrap-admin` once in the deployment environment to create the first school administrator. The command prints the random temporary password once; deliver it through an approved secure school channel. Remove the bootstrap-only environment variables after use. Do not run the bootstrap command again after the school has an active administrator.
+
+The repository currently contains the opt-in code and schema, but this session did not apply migrations, configure production secrets, run the bootstrap script, execute tests, or verify a live login. The feature flag must remain off until the deployment operator has completed those steps and a build/typecheck plus security review has passed.
