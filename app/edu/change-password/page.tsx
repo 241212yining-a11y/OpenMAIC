@@ -51,7 +51,10 @@ export default function EduChangePasswordPage() {
           为保护账号安全，临时密码不能用于继续访问平台。新密码至少 12 个字符，且不能包含用户名。
         </p>
         {error ? (
-          <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+          <p
+            role="alert"
+            className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
+          >
             {error}
           </p>
         ) : null}
