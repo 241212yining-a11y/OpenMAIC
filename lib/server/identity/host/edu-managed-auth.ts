@@ -97,6 +97,7 @@ async function authenticateToken(token: string, url?: string): Promise<OwnerAuth
 
 export const eduManagedAuthMethod: OwnerAuthMethod = {
   name: 'eduManagedSession',
+  acceptsAnonymousClaim: false,
   async authenticate(req: OwnerAuthRequest): Promise<OwnerAuthMethodResult> {
     const token = readCookie(req.headers, EDU_SESSION_COOKIE);
     if (!token) return { status: 'not-applicable' };
