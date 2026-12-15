@@ -100,3 +100,10 @@ This is a controlled teaching surface: slide playback is read-only, while quiz s
 - The quiz route and UI have been committed, but migration 007, build, automated route tests, and an end-to-end school identity test have not been run. Do not enable real-student quiz submissions until those checks pass.
 
 - The teacher quiz-results API scopes full-course visibility to the course owner or school administrator. A different class teacher can only read attempts for classes where their current teacher membership is recorded.
+
+
+## Additional student-data redactions and media behavior
+
+- The student document serializer removes the slide `script` (speaker notes) field before the response is sent. Quiz answer keys and scoring fields are also omitted from the student serializer.
+- `/api/persistence/assets/*` rechecks each asset's Edu stage references. For authorized Edu-linked assets, `resolveIndirect` is deliberately disabled so the request is served directly with the storage handler's `private, no-store` response rather than producing an independent signed bearer URL. Non-Edu legacy assets retain the original OpenMAIC behavior.
+- Teacher quiz results now distinguish full-course and class-scoped visibility: the course owner and school administrator can inspect all attempts; another teacher only sees attempts for classes where their current teacher membership exists.
