@@ -1,7 +1,6 @@
 import 'server-only';
 
-import { createHash } from 'node:crypto';
-import { getServerPersistenceProvider } from '@/lib/persistence/server-provider';
+import { getEduPool, hashSessionToken } from '@/lib/server/edu/managed-accounts';
 import type {
   OwnerAuthMethod,
   OwnerAuthMethodResult,
@@ -31,16 +30,9 @@ function readCookie(headers: Headers, name: string): string | undefined {
   return undefined;
 }
 
-function tokenHash(token: string): string {
-  return createHash('sha256').update(token, 'utf8').digest('hex');
-}
-
 async function resolveSession(token: string): Promise<AuthRow | null> {
   if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) return null;
-  const connectionString = process.env.DATABASE_URL?.trim();
-  if (!connectionString) throw new Error('DATABASE_URL is not configured');
-  const { pool } = await getServerPersistenceProvider(connectionString);
-  const result = await pool.query<AuthRow>(
+  const result = await getEduPool().query<AuthRow>(
     `SELECT m.upstream_user_id, a.id AS account_id, m.id AS membership_id,
             m.organization_id, m.role, a.must_change_password
        FROM edu_auth_sessions AS s
@@ -59,7 +51,7 @@ async function resolveSession(token: string): Promise<AuthRow | null> {
         AND m.identity_source = 'school_managed'
         AND m.identity_verified_at IS NOT NULL
       LIMIT 1`,
-    [tokenHash(token)],
+    [hashSessionToken(token)],
   );
   return result.rows[0] ?? null;
 }
