@@ -112,6 +112,9 @@ export async function POST(request: Request) {
     const issues=validateGraph(data);
     if (issues.length) return withOwnerResponseHeaders(apiSuccess({valid:false,issues:issues.slice(0,100),issueCount:issues.length}),headers);
     const digest=createHash('sha256').update(raw).digest('hex');
+    if (new URL(request.url).searchParams.get('validateOnly') === '1') {
+      return withOwnerResponseHeaders(apiSuccess({valid:true,preview:true,digest,counts:{standards:data.standards.length,editions:data.editions.length,nodes:data.nodes.length,tags:data.tags.length},message:'结构校验通过。此步骤未写入数据库；确认后再次提交即可导入。'}),headers);
+    }
     const client=await getPool().connect();
     try {
       await client.query('BEGIN');
