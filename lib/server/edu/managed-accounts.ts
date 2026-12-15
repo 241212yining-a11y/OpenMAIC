@@ -7,11 +7,9 @@ import {
   scrypt as scryptCallback,
   timingSafeEqual,
 } from 'node:crypto';
-import { promisify } from 'node:util';
 import { Pool } from 'pg';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
 
-const scrypt = promisify(scryptCallback);
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
 const PASSWORD_BYTES = 64;
 const SCRYPT_OPTIONS = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -43,7 +41,12 @@ function passwordPepper(): string {
 }
 
 async function derivePassword(password: string, salt: Buffer): Promise<Buffer> {
-  return (await scrypt(password + passwordPepper(), salt, PASSWORD_BYTES, SCRYPT_OPTIONS)) as Buffer;
+  return new Promise((resolve, reject) => {
+    scryptCallback(password + passwordPepper(), salt, PASSWORD_BYTES, SCRYPT_OPTIONS, (error, key) => {
+      if (error) reject(error);
+      else resolve(key as Buffer);
+    });
+  });
 }
 
 export async function hashManagedPassword(password: string): Promise<{ salt: string; hash: string }> {
