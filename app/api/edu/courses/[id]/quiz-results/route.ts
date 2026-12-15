@@ -19,14 +19,14 @@ type StaffMembership = {
 async function resolveStaff(principal: OwnerPrincipal): Promise<StaffMembership | null> {
   if (principal.kind !== 'user' || principal.assurance !== 'verified') return null;
   const result = await getEduPool().query<StaffMembership>(
-    \`SELECT m.id, m.organization_id, m.role
+    `SELECT m.id, m.organization_id, m.role
        FROM edu_memberships m
        JOIN edu_organizations o ON o.id = m.organization_id AND o.status = 'active'
       WHERE m.upstream_user_id = $1
         AND m.status = 'active'
         AND m.role IN ('teacher', 'school_admin')
       ORDER BY m.created_at ASC
-      LIMIT 2\`,
+      LIMIT 2`,
     [principal.ownerId],
   );
   return result.rows.length === 1 ? result.rows[0] : null;
@@ -91,7 +91,7 @@ export async function GET(request: Request, { params }: Params) {
       }
 
       const courseResult = await getEduPool().query<CourseAccess>(
-        \`SELECT c.native_stage_id AS "stageId",
+        `SELECT c.native_stage_id AS "stageId",
                 owner.upstream_user_id AS "ownerId"
            FROM edu_courses c
            JOIN edu_organizations o
@@ -120,7 +120,7 @@ export async function GET(request: Request, { params }: Params) {
                    AND assignment.course_id = c.id
               )
             )
-          LIMIT 1\`,
+          LIMIT 1`,
         [staff.organization_id, id, staff.id, staff.role],
       );
       const course = courseResult.rows[0];
@@ -139,7 +139,7 @@ export async function GET(request: Request, { params }: Params) {
       const sceneId = requestedSceneId || null;
 
       const attemptsResult = await getEduPool().query<StoredAttempt>(
-        \`SELECT attempt.id,
+        `SELECT attempt.id,
                 attempt.class_id AS "classId",
                 cls.name AS "className",
                 student.display_name AS "studentName",
@@ -162,7 +162,7 @@ export async function GET(request: Request, { params }: Params) {
             AND ($3::uuid IS NULL OR attempt.class_id = $3)
             AND ($4::text IS NULL OR attempt.scene_id = $4)
           ORDER BY attempt.submitted_at DESC
-          LIMIT 500\`,
+          LIMIT 500`,
         [staff.organization_id, id, classId, sceneId],
       );
 
