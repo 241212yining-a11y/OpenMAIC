@@ -58,6 +58,7 @@ export function ManagedAccountAdmin() {
     setBusy(true);
     setError('');
     setSecret(null);
+    setCopied(false);
     try {
       const response = await fetch('/api/edu/admin/accounts', {
         method: 'POST',
@@ -86,6 +87,7 @@ export function ManagedAccountAdmin() {
     setBusyId(account.membershipId);
     setError('');
     setSecret(null);
+    setCopied(false);
     try {
       const response = await fetch(`/api/edu/admin/accounts/${encodeURIComponent(account.membershipId)}/reset-password`, { method: 'POST' });
       const payload = await response.json();
