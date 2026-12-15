@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 
-import { DocumentWriteRefusedError, type RuntimeStore } from '@openmaic/storage';
+import { DocumentWriteRefusedError, type AssetStore, type RuntimeStore } from '@openmaic/storage';
 import type { Queryable } from '@openmaic/storage/document/pg';
 import {
   createStorageHttpHandler,
@@ -43,6 +43,7 @@ import { APP_RUNTIME_PAYLOAD_VALIDATORS } from '@/lib/runtime/payload-validators
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import { getPersistenceHooks } from '@/lib/server/persistence-hooks/registry';
+import { resolveEduStageStudentAccess } from '@/lib/server/edu/classroom-access';
 
 export const runtime = 'nodejs';
 
@@ -317,11 +318,15 @@ async function createPersistenceHandler(
     validateScene: validateAppScene,
     validateStage: validateAppStage,
     payloadValidators: APP_RUNTIME_PAYLOAD_VALIDATORS,
-    assetStore: createOwnerAssetStore(assetStore, {
-      ownerId,
-      queryable: pool,
-      transactions: { withTransaction, storeIn: assetStoreIn },
-    }),
+    assetStore: await withEduStudentAssetReadGate(
+      createOwnerAssetStore(assetStore, {
+        ownerId,
+        queryable: pool,
+        transactions: { withTransaction, storeIn: assetStoreIn },
+      }),
+      principal,
+      pool,
+    ),
     ...(byteEgress === undefined ? {} : { byteEgress }),
   });
 }
