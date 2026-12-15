@@ -173,7 +173,7 @@ The education SQL migration must be applied before enabling this endpoint. The e
 - Admin UI: `/edu/admin/accounts`; APIs: `GET/POST /api/edu/admin/accounts`, `POST /api/edu/admin/accounts/[id]/reset-password`, and `POST /api/edu/admin/accounts/[id]/status`.
 - Bootstrap: `pnpm edu:bootstrap-admin` creates the first school administrator for an existing active school code. It is a one-time deployment/operator action and prints a temporary password once. Do not expose it as a public endpoint.
 - Temporary passwords are random, one-time display values delivered by the administrator. Passwords are stored as salted scrypt hashes with a server-only pepper. Sessions are opaque token hashes, eight-hour expiry, and revocation on reset/disable. Disabling also removes class memberships; re-enabling requires class assignment again.
-- Added unit coverage in `lib/server/edu/managed-accounts.test.ts`; tests have not yet been run. No build, typecheck, live migration or end-to-end login test has been run.
+- Added unit coverage in `tests/edu/managed-accounts.test.ts` and `tests/server/identity/resolve-anonymous-claim.test.ts`; tests have not yet been run. No build, typecheck, live migration or end-to-end login test has been run.
 - Student classroom access is still not implemented. The student home page is intentionally a holding page and does not expose native stage content.
 
 
