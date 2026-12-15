@@ -37,7 +37,13 @@ export default function EduStudentHomePage() {
       <div className="mt-8 rounded-xl border border-border bg-card p-5">
         <p className="text-sm leading-6">{message}</p>
       </div>
-      <button type="button" onClick={() => void logout()} className="mt-6 rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">退出登录</button>
+      <button
+        type="button"
+        onClick={() => void logout()}
+        className="mt-6 rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"
+      >
+        退出登录
+      </button>
     </main>
   );
 }
