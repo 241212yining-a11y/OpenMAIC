@@ -217,7 +217,7 @@ export function SchoolCourseLibrary() {
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <h4 className="text-sm font-semibold">学生答题记录</h4>
-                          <p className="mt-1 text-xs text-muted-foreground">仅课程创建教师、任课教师和本校管理员可查看。</p>
+                          <p className="mt-1 text-xs text-muted-foreground">课程创建教师和本校管理员可查看该课程全量记录；其他任课教师仅能查看自己任教班级的记录。</p>
                         </div>
                         <button type="button" onClick={() => void refreshResults(course.id)} disabled={resultsLoading === course.id} className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-background disabled:opacity-50">
                           {resultsLoading === course.id ? '正在刷新…' : '刷新记录'}
