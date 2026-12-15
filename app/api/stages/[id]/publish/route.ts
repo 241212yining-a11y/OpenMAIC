@@ -73,7 +73,11 @@ export async function POST(req: NextRequest, { params }: Params) {
           `SELECT is_public, published_at FROM stage_meta WHERE stage_id = $1 FOR UPDATE`,
           [stageId],
         );
-        if (current.rows[0]?.is_public === true) {
+        if (!current.rows[0]) {
+          await client.query('ROLLBACK');
+          return NextResponse.json({ error: 'not_found' }, { status: 404, headers: responseHeaders });
+        }
+        if (current.rows[0].is_public === true) {
           publishedAt = current.rows[0].published_at === null
             ? access.publishedAt
             : Number(current.rows[0].published_at);
