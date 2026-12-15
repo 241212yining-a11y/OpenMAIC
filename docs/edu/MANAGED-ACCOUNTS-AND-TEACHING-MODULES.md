@@ -10,13 +10,13 @@ The six teaching capabilities below belong to one teacher-controlled course auth
 
 ### Roles
 - `platform_operator`: centrally operates tenant setup and authorized school administrator bootstrap; cannot browse school teaching content by default.
-- `school_admin`: provisions, imports, disables and resets accounts for their own school; assigns school roles and class memberships.
+- `school_admin`: provisions, disables and resets accounts for their own school; assigns school roles and class memberships.
 - `teacher`: authors and reviews courses, manages their classes, assignments and learning activities.
 - `student`: signs in to an account already provisioned by the school and accesses only explicitly published activities authorized for their class.
 
 ### Provisioning workflow
 1. An authorized platform operator creates the school tenant and appoints its first school administrator through a protected deployment/bootstrap process.
-2. The school administrator creates accounts individually or imports a roster file in the management console. There is no public registration endpoint or registration page.
+2. The school administrator creates accounts individually in the management console. Bulk roster import is a later feature. There is no public registration endpoint or registration page.
 3. The server creates or links the account in the configured trusted authentication provider, then binds the provider's immutable issuer + subject to the school's Edu membership. The browser never chooses or asserts the trusted subject.
 4. The first-party school-managed credential provider provisions a username and a random initial temporary password. The login identifier is school code + username. The initial password is shown once to the authorized school administrator in a no-store response so it can be delivered through an approved school channel; it is never returned by later account-list requests or written to logs/audit metadata. It must be changed at first login. The password is stored only as a salted scrypt hash, with a server-only pepper.
 5. A school administrator may initiate a password reset only for accounts in their own school. Reset generates a new one-time temporary password, shows it once to that authorized administrator, requires the user to set a new password at next login, and revokes all existing sessions. It never reveals the previous password or stores plaintext credentials.
@@ -27,7 +27,7 @@ The six teaching capabilities below belong to one teacher-controlled course auth
 - `studentId`, `membershipId`, `organizationId` and `classId` supplied by a browser are never authentication evidence. A membership ID may be used only as an untrusted lookup selector after the caller's authority has already been established.
 - Every student request checks: verified principal; exactly one active school membership; trusted issuer/subject mapping; active account; active class membership; active class-course assignment; explicit publication state; and private stage ownership.
 - Admin account APIs are tenant-scoped and require an active `school_admin` principal. A teacher cannot create accounts or elevate roles. No unauthenticated bootstrap route is exposed after initial deployment.
-- All account creation, import, reset, disable, role changes and class assignment operations write an audit event. Password-reset audit events include actor, target account, tenant, timestamp, outcome and provider reference, but never temporary passwords, reset tokens, hashes or other secrets.
+- All account creation, import, reset, disable, role changes and class assignment operations write an audit event. Account audit events include actor, target account, tenant, timestamp, outcome and safe metadata, but never temporary passwords, reset tokens, hashes or other secrets.
 - The managed provider is an adapter to the existing owner identity seam, not a parallel route-level identity resolver. Enable it only after migrations 001–005 are applied and a high-entropy `EDU_AUTH_PEPPER` (at least 32 characters) is configured server-side. The first school administrator must be bootstrapped through a controlled operator/deployment process; public admin registration is not provided.
 
 ## 2. Integrated course authoring workspace
