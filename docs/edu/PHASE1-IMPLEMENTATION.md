@@ -218,3 +218,14 @@ The repository currently contains the opt-in code and schema, but this session d
 - Teacher review is intentionally one-shot in this phase: a reviewed attempt cannot be silently overwritten. A future audited correction workflow must preserve the previous score, reviewer and reason.
 - Learning records currently cover quiz activity only. Attendance, slide engagement, discussion participation, spaced-practice events, class-level mastery analytics and student/parent progress views are future work.
 - No database migration, build, typecheck, automated test or live school end-to-end review was executed in this GitHub-only session. Do not enable production use until migrations 001-008 and security/test gates are completed.
+
+
+## Class learning analytics (next phase)
+
+- `GET /api/edu/classes/[id]/learning-analytics` provides tenant-scoped class summaries, current roster learning rows, course-level quiz aggregates and a 30-day submission trend.
+- Access is resolved from the verified server principal and exactly one active school teacher/admin membership. A teacher must be assigned to the requested class; a school administrator may inspect classes within their own school. Unauthorized classes return not found.
+- The dashboard at `/edu/teacher` lets teachers select a class and view enrolled student count, submission count, pending teacher reviews, graded count, confirmed-score average, per-student quiz activity, course aggregates and daily submission activity.
+- Score averages include only learning records with a non-null final score and positive maximum score. Pending short-answer reviews are counted separately and are excluded from formal score averages. Student identifiers are not exposed in the dashboard response.
+- This analytics slice is based on quiz learning records only. It does not claim to measure attendance, slide engagement, discussion quality, classroom participation or mastery of individual knowledge points.
+- Knowledge-point analytics and spaced-practice recommendations require teacher-approved knowledge-point tags on course questions and a separate practice-event record model. They are intentionally not inferred from question wording or generated automatically in this phase.
+- No live database migration, build, typecheck, automated test or school-account end-to-end test was executed during this GitHub-only change. Migrations 001-008 and the verified school identity integration remain deployment prerequisites.
