@@ -33,7 +33,7 @@ async function resolveStaff(principal: OwnerPrincipal): Promise<StaffMembership 
 }
 
 type CourseAccess = {
-  stageId: string | null;
+  stageId: string;
   ownerId: string;
 };
 
@@ -100,6 +100,10 @@ export async function GET(request: Request, { params }: Params) {
              ON owner.organization_id = c.organization_id
             AND owner.id = c.owner_membership_id
             AND owner.status = 'active'
+           JOIN stage_meta native_stage
+             ON native_stage.stage_id = c.native_stage_id
+            AND native_stage.owner_id = owner.upstream_user_id
+            AND native_stage.is_public = false
           WHERE c.organization_id = $1
             AND c.id = $2
             AND (
