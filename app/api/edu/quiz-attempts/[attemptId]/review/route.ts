@@ -52,11 +52,11 @@ export async function POST(request: Request, { params }: Params) {
       if (!school) return ownerApiError('TEACHER_ACCESS_REQUIRED',403,'当前账号尚未绑定唯一且有效的学校教师身份',headers);
 
       const found = await getPool().query<{
-        id:string; organization_id:string; class_id:string; course_id:string; stage_id:string;
+        id:string; organization_id:string; class_id:string; course_id:string; student_membership_id:string; stage_id:string;
         scene_id:string; owner_id:string; review_status:string; objective_earned:string;
         objective_total:string; answers:Record<string,string|string[]>;
       }>(
-        `SELECT a.id,a.organization_id,a.class_id,a.course_id,a.stage_id,a.scene_id,
+        `SELECT a.id,a.organization_id,a.class_id,a.course_id,a.student_membership_id,a.stage_id,a.scene_id,
                 owner.upstream_user_id AS owner_id,a.review_status,a.objective_earned,
                 a.objective_total,a.answers
            FROM edu_student_quiz_attempts a
@@ -154,7 +154,7 @@ export async function POST(request: Request, { params }: Params) {
                  VALUES($1,$2,$3,$4,$5,$6,$7,$8,'quiz_response',$9,$10,NULL,'teacher_verified',$11::jsonb,now())
                  ON CONFLICT DO NOTHING`,
                 [school.organization_id,attempt.class_id,attempt.course_id,
-                 (await client.query(`SELECT student_membership_id FROM edu_student_quiz_attempts WHERE organization_id=$1 AND id=$2`,[school.organization_id,attemptId])).rows[0]?.student_membership_id,
+                 attempt.student_membership_id,
                  learningRecordId,mapping.item_id,mapping.textbook_edition_id,mapping.knowledge_node_id,
                  result.earned*weight,result.total*weight,
                  JSON.stringify({sceneId:attempt.scene_id,questionId:question.id,weight,grading:'teacher_reviewed'})],
