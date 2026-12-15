@@ -1,8 +1,6 @@
 import { randomBytes, randomUUID, scrypt as scryptCallback } from 'node:crypto';
-import { promisify } from 'node:util';
 import { Pool } from 'pg';
 
-const scrypt = promisify(scryptCallback);
 const required = (name: string): string => {
   const value = process.env[name]?.trim();
   if (!value) throw new Error(`${name} is required`);
@@ -21,9 +19,14 @@ async function main() {
   const displayName = required('EDU_BOOTSTRAP_ADMIN_NAME');
   const temporaryPassword = randomBytes(18).toString('base64url');
   const salt = randomBytes(16);
-  const derived = (await scrypt(temporaryPassword + pepper, salt, 64, {
-    N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024,
-  })) as Buffer;
+  const derived = await new Promise<Buffer>((resolve, reject) => {
+    scryptCallback(temporaryPassword + pepper, salt, 64, {
+      N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024,
+    }, (error, key) => {
+      if (error) reject(error);
+      else resolve(key as Buffer);
+    });
+  });
   const membershipId = randomUUID();
   const accountId = randomUUID();
   const normalized = username.toLowerCase();
