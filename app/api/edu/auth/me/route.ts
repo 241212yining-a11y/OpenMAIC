@@ -31,18 +31,17 @@ export async function GET(request: Request) {
         return ownerApiError('EDU_ACCOUNT_NOT_FOUND', 403, '当前账号未绑定有效的学校账号', responseHeaders);
       }
       const row = result.rows[0] as Record<string, unknown>;
-      return withOwnerResponseHeaders(
-        apiSuccess({
-          account: {
-            displayName: row.displayName,
-            role: row.role,
-            schoolName: row.schoolName,
-            username: row.username,
-            mustChangePassword: row.mustChangePassword,
-          },
-        }),
-        responseHeaders,
-      );
+      const response = apiSuccess({
+        account: {
+          displayName: row.displayName,
+          role: row.role,
+          schoolName: row.schoolName,
+          username: row.username,
+          mustChangePassword: row.mustChangePassword,
+        },
+      });
+      response.headers.set('Cache-Control', 'no-store');
+      return withOwnerResponseHeaders(response, responseHeaders);
     } catch (error) {
       console.error('[edu] account session lookup failed', error);
       return ownerApiError('EDU_AUTH_UNAVAILABLE', 503, '学校账号服务暂不可用', responseHeaders);
