@@ -50,37 +50,48 @@ export async function resolveEduStageStudentAccess(
             c.organization_id AS "organizationId",
             owner.upstream_user_id AS "ownerId",
             (
-              principal_membership.id IS NOT NULL
-              AND principal_membership.role = 'student'
-              AND principal_membership.status = 'active'
-              AND principal_membership.identity_source IN ('school_sso', 'school_sis', 'school_managed')
-              AND principal_membership.identity_issuer IS NOT NULL
-              AND principal_membership.identity_subject IS NOT NULL
-              AND principal_membership.identity_verified_at IS NOT NULL
-              AND o.status = 'active'
-              AND c.status = 'published'
+              o.status = 'active'
               AND owner.id IS NOT NULL
               AND owner.status = 'active'
               AND stage_meta.owner_id = owner.upstream_user_id
               AND stage_meta.is_public = false
-              AND EXISTS (
-                SELECT 1
-                  FROM edu_class_courses assignment
-                  JOIN edu_class_course_publications publication
-                    ON publication.organization_id = assignment.organization_id
-                   AND publication.class_id = assignment.class_id
-                   AND publication.course_id = assignment.course_id
-                  JOIN edu_classes cls
-                    ON cls.organization_id = assignment.organization_id
-                   AND cls.id = assignment.class_id
-                  JOIN edu_class_members class_member
-                    ON class_member.organization_id = assignment.organization_id
-                   AND class_member.class_id = assignment.class_id
-                   AND class_member.membership_id = principal_membership.id
-                   AND class_member.member_type = 'student'
-                 WHERE assignment.organization_id = c.organization_id
-                   AND assignment.course_id = c.id
-                   AND cls.status = 'active'
+              AND (
+                (
+                  principal_membership.id IS NOT NULL
+                  AND principal_membership.status = 'active'
+                  AND principal_membership.role IN ('teacher', 'school_admin')
+                  AND owner.upstream_user_id = $2
+                )
+                OR
+                (
+                  principal_membership.id IS NOT NULL
+                  AND principal_membership.role = 'student'
+                  AND principal_membership.status = 'active'
+                  AND principal_membership.identity_source IN ('school_sso', 'school_sis', 'school_managed')
+                  AND principal_membership.identity_issuer IS NOT NULL
+                  AND principal_membership.identity_subject IS NOT NULL
+                  AND principal_membership.identity_verified_at IS NOT NULL
+                  AND c.status = 'published'
+                  AND EXISTS (
+                    SELECT 1
+                      FROM edu_class_courses assignment
+                      JOIN edu_class_course_publications publication
+                        ON publication.organization_id = assignment.organization_id
+                       AND publication.class_id = assignment.class_id
+                       AND publication.course_id = assignment.course_id
+                      JOIN edu_classes cls
+                        ON cls.organization_id = assignment.organization_id
+                       AND cls.id = assignment.class_id
+                      JOIN edu_class_members class_member
+                        ON class_member.organization_id = assignment.organization_id
+                       AND class_member.class_id = assignment.class_id
+                       AND class_member.membership_id = principal_membership.id
+                       AND class_member.member_type = 'student'
+                     WHERE assignment.organization_id = c.organization_id
+                       AND assignment.course_id = c.id
+                       AND cls.status = 'active'
+                  )
+                )
               )
             ) AS allowed
        FROM edu_courses c
