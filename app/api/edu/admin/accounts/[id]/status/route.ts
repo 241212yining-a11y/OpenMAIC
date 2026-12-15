@@ -27,6 +27,9 @@ export async function POST(request: Request, { params }: Params) {
     const client = await getEduPool().connect();
     try {
       await client.query('BEGIN');
+      // Serialize school account-status changes so concurrent admin actions
+      // cannot disable the last two administrators at the same time.
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext('edu-account-status'), hashtext($1))`, [admin.organization_id]);
       const target = await client.query<{ account_id: string; username: string; role: string }>(
         `SELECT a.id AS account_id, a.username, m.role
            FROM edu_auth_accounts AS a
