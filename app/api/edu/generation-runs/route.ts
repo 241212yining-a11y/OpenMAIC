@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { apiSuccess } from '@/lib/server/api-response';
 import { ownerApiError, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
 import { startGenerationRun, startRefusal } from '@/lib/server/generation/run/start';
+import { MAX_START_BODY_BYTES, readJsonBody } from '@/lib/server/generation/run/input';
 import { runSnapshot } from '@/lib/server/generation/run/store';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
@@ -100,13 +101,11 @@ export async function POST(request: Request) {
   return withRequestOwner(request, async (principal, responseHeaders) => {
     const json = (body: unknown, status = 200) =>
       Response.json(body, { status, headers: responseHeaders });
-    let raw: unknown;
-    try {
-      raw = await request.json();
-    } catch {
-      return json({ error: { code: 'INVALID_JSON', message: '请求内容不是有效 JSON' } }, 400);
+    const body = await readJsonBody(request, MAX_START_BODY_BYTES);
+    if (!body.ok) {
+      return ownerApiError('INVALID_REQUEST', body.status, body.message, responseHeaders);
     }
-    const parsed = requestSchema.safeParse(raw);
+    const parsed = requestSchema.safeParse(body.value);
     if (!parsed.success) {
       return json({ error: { code: 'INVALID_INPUT', message: '课程设计数据不完整，请检查教师审核后的课程内容' } }, 400);
     }
