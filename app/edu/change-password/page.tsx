@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { FormEvent } from 'react';
 
 export default function EduChangePasswordPage() {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -9,7 +10,7 @@ export default function EduChangePasswordPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     if (newPassword !== confirmPassword) {
