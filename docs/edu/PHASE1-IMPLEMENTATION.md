@@ -261,3 +261,13 @@ The repository currently contains the opt-in code and schema, but this session d
 - Added `components/edu/TeacherPaperAnalysisJobs.tsx` and mounted it on `/edu/teacher`. The teacher workbench can now list jobs, filter by class, and distinguish queued, running, completed-awaiting-review, failed, and cancelled states.
 - This is a task-monitoring view only. Image upload, vendor processing, event ingestion, result detail/normalization, and teacher approval of vendor-suggested scores remain unimplemented. The UI explicitly states that completed vendor analysis is not yet a formal grade.
 - No vendor calls, database migration execution, build, typecheck, lint, or automated tests were performed for this slice.
+
+
+## Teacher-created paper-analysis jobs
+
+- Extended the class-course roster response with `isPublishedToClass`, derived from the explicit class publication table. The teacher UI offers only courses whose status is published and whose class publication row exists; the job-creation API independently rechecks the same constraints.
+- Tightened the class roster GET response so student entries are returned only when their identity source is `school_sso` or `school_sis` and issuer, subject, and verification timestamp are present. The paper-analysis workflow does not offer manually provisioned/unverified student records as targets.
+- Updated `TeacherPaperAnalysisJobs` with a job creation flow: teacher selects an assigned class, trusted student, and explicitly published course, then chooses step grading and error analysis options. The server remains authoritative and revalidates class teacher membership, school scope, trusted identity, course assignment, and publication.
+- The form creates a school-private task and displays a notice that image upload and vendor processing are not yet enabled. It does not imply that a paper has been uploaded or graded.
+- The task creation API currently accepts only a teacher role; school administrators can manage school setup but cannot create student-specific analysis jobs through this endpoint.
+- Image upload remains gated on selecting a durable private object-storage path and confirming the vendor's required externally retrievable `image_url` contract. Do not expose student work through public, permanent URLs. No live vendor call, migration execution, build, typecheck, lint, or automated tests were run for this slice.
