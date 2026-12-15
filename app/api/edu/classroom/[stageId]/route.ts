@@ -33,12 +33,15 @@ function toStudentDocument(document: AppDocument) {
       };
 
       if (scene.type === 'slide' && scene.content.type === 'slide') {
+        const studentCanvas = { ...scene.content.canvas };
+        // Speaker notes belong to the teacher and must never reach student clients.
+        delete studentCanvas.script;
         return {
           ...base,
           type: 'slide',
           content: {
             type: 'slide',
-            canvas: scene.content.canvas,
+            canvas: studentCanvas,
           },
         };
       }
