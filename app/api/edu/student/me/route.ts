@@ -45,7 +45,7 @@ async function resolveStudent(principal: OwnerPrincipal): Promise<StudentIdentit
       WHERE m.upstream_user_id = $1
         AND m.role = 'student'
         AND m.status = 'active'
-        AND m.identity_source IN ('school_sso', 'school_sis')
+        AND m.identity_source IN ('school_sso', 'school_sis', 'school_managed')
         AND m.identity_issuer IS NOT NULL
         AND m.identity_subject IS NOT NULL
         AND m.identity_verified_at IS NOT NULL
