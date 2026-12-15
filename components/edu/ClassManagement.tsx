@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 
 type SchoolClass = {
   id: string;
@@ -58,7 +59,7 @@ export function ClassManagement() {
 
   useEffect(() => { void reload(); }, [reload]);
 
-  async function createClass(event: React.FormEvent<HTMLFormElement>) {
+  async function createClass(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError('');
