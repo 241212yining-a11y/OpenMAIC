@@ -130,7 +130,7 @@ export async function GET(request: Request, { params }: Params) {
 
       const url = new URL(request.url);
       const requestedClassId = url.searchParams.get('classId');
-      if (requestedClassId && !/^[0-9a-f-]{36}$/i.test(requestedClassId)) {
+      if (requestedClassId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedClassId)) {
         return ownerApiError('INVALID_CLASS_FILTER', 400, '班级筛选参数无效', responseHeaders);
       }
       const classId = requestedClassId || null;
@@ -175,7 +175,7 @@ export async function GET(request: Request, { params }: Params) {
               )
             )
           ORDER BY attempt.submitted_at DESC
-          LIMIT 500`,
+          LIMIT 501`,
         [staff.organization_id, id, classId, sceneId, course.canViewAll, staff.id],
       );
 
@@ -201,7 +201,8 @@ export async function GET(request: Request, { params }: Params) {
         }
       }
 
-      const attempts = attemptsResult.rows.map((attempt) => ({
+      const truncated = attemptsResult.rows.length > 500;
+      const attempts = attemptsResult.rows.slice(0, 500).map((attempt) => ({
         ...attempt,
         objectiveEarned: Number(attempt.objectiveEarned),
         objectiveTotal: Number(attempt.objectiveTotal),
@@ -214,7 +215,7 @@ export async function GET(request: Request, { params }: Params) {
           courseId: id,
           attempts,
           total: attempts.length,
-          truncated: attempts.length === 500,
+          truncated,
         }),
         responseHeaders,
       );
