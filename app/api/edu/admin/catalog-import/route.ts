@@ -135,7 +135,7 @@ export async function POST(request: Request) {
         const r=await client.query(`INSERT INTO edu_textbook_editions(curriculum_standard_id,subject_code,subject_name,grade_code,grade_name,edition_code,edition_name,publisher_code,publisher_name,textbook_name,volume_code,volume_name,academic_stage,source_version,status)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'draft')
           ON CONFLICT(subject_code,grade_code,edition_code,publisher_code,textbook_name,volume_code)
-          DO UPDATE SET curriculum_standard_id=EXCLUDED.curriculum_standard_id,subject_name=EXCLUDED.subject_name,grade_name=EXCLUDED.grade_name,edition_name=EXCLUDED.edition_name,publisher_name=EXCLUDED.publisher_name,volume_name=EXCLUDED.volume_name,academic_stage=EXCLUDED.academic_stage,source_version=EXCLUDED.source_version
+          DO UPDATE SET curriculum_standard_id=COALESCE(EXCLUDED.curriculum_standard_id,edu_textbook_editions.curriculum_standard_id),subject_name=EXCLUDED.subject_name,grade_name=EXCLUDED.grade_name,edition_name=EXCLUDED.edition_name,publisher_name=EXCLUDED.publisher_name,volume_name=EXCLUDED.volume_name,academic_stage=EXCLUDED.academic_stage,source_version=EXCLUDED.source_version
           RETURNING id`,[e.standardCode?standardIds.get(e.standardCode) ?? null:null,e.subjectCode,e.subjectName,e.gradeCode,e.gradeName,e.editionCode,e.editionName,e.publisherCode,e.publisherName,e.textbookName,e.volumeCode,e.volumeName,e.academicStage,data.sourceVersion]);
         editionIds.set(e.code,r.rows[0].id);
       }
@@ -149,8 +149,12 @@ export async function POST(request: Request) {
           RETURNING id`,[editionId,n.code,parentId,n.type,n.name,n.description,JSON.stringify(n.objectives),n.difficulty ?? null,n.sortOrder,n.sourceReference]);
         nodeIds.set(n.editionCode+':'+n.code,r.rows[0].id);
       }
-      for (const t of data.tags) await client.query(`INSERT INTO edu_taxonomy_tags(tag_code,tag_type,name,description,status) VALUES($1,$2,$3,$4,'active')
-        ON CONFLICT(tag_code) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,status='active' WHERE edu_taxonomy_tags.tag_type=EXCLUDED.tag_type`,[t.code,t.type,t.name,t.description]);
+      for (const t of data.tags) {
+        const existingTag=await client.query('SELECT tag_type FROM edu_taxonomy_tags WHERE tag_code=$1 FOR UPDATE',[t.code]);
+        if (existingTag.rows[0] && existingTag.rows[0].tag_type !== t.type) throw new Error('TAG_TYPE_CONFLICT:'+t.code);
+        await client.query(`INSERT INTO edu_taxonomy_tags(tag_code,tag_type,name,description,status) VALUES($1,$2,$3,$4,'active')
+          ON CONFLICT(tag_code) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,status='active'`,[t.code,t.type,t.name,t.description]);
+      }
       const batch=await client.query(`INSERT INTO edu_catalog_import_batches(initiated_by,source_name,source_version,payload_sha256,status,standards_count,editions_count,nodes_count,tags_count,summary)
         VALUES($1,$2,$3,$4,'completed',$5,$6,$7,$8,$9::jsonb) RETURNING id,created_at AS "createdAt"`,
         [principal.ownerId,data.sourceName,data.sourceVersion,digest,data.standards.length,data.editions.length,data.nodes.length,data.tags.length,JSON.stringify({editionCodes:data.editions.map(e=>e.code),nodeCount:data.nodes.length})]);
