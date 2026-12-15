@@ -167,10 +167,10 @@ export async function* streamPaperAnalysis(input: PaperAnalysisInput, signal?: A
     while (true) {
       const { value, done } = await reader.read();
       buffer += decoder.decode(value, { stream: !done });
-      let boundary = buffer.indexOf('\n\n');
-      while (boundary >= 0) {
-        const frame = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary + 2);
+      let match = /\r?\n\r?\n/.exec(buffer);
+      while (match) {
+        const frame = buffer.slice(0, match.index);
+        buffer = buffer.slice(match.index + match[0].length);
         const data = frame.split(/\r?\n/).filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n');
         if (data) {
           try {
@@ -180,7 +180,7 @@ export async function* streamPaperAnalysis(input: PaperAnalysisInput, signal?: A
             // Ignore non-JSON keep-alive frames; the upstream contract identifies business events in JSON data.
           }
         }
-        boundary = buffer.indexOf('\n\n');
+        match = /\r?\n\r?\n/.exec(buffer);
       }
       if (done) break;
     }
