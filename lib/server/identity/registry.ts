@@ -109,8 +109,8 @@ function configurationFromEnvironment(): OwnerAuthConfiguration {
 }
 
 const METHOD_SHAPE =
-  '{ name, authenticate(req), authenticateFromContext?(), describeStoredOwner?(ownerId), ' +
-  'issuesAnonymousOwners?: boolean, clearCredential?() }';
+  '{ name, authenticate(req), authenticateFromContext?(), acceptsAnonymousClaim?: boolean, ' +
+  'describeStoredOwner?(ownerId), issuesAnonymousOwners?: boolean, clearCredential?() }';
 
 function assertMethodShape(method: OwnerAuthMethod, index: number): void {
   const valid =
