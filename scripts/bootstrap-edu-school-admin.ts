@@ -24,7 +24,6 @@ async function main() {
   const derived = (await scrypt(temporaryPassword + pepper, salt, 64, {
     N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024,
   })) as Buffer;
-  const organizationId = randomUUID();
   const membershipId = randomUUID();
   const accountId = randomUUID();
   const normalized = username.toLowerCase();
