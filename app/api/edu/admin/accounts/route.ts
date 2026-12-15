@@ -12,7 +12,6 @@ import {
   normalizeUsername,
   resolveSchoolAdmin,
   sameOriginRequest,
-  writeAccountAudit,
 } from '@/lib/server/edu/managed-accounts';
 import { MAX_START_BODY_BYTES, readJsonBody } from '@/lib/server/generation/run/input';
 
