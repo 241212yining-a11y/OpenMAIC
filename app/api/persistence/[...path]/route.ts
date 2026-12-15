@@ -263,8 +263,13 @@ async function withEduAssetReadGate(
       // there can be no Edu-linked native stage; preserve legacy OpenMAIC
       // asset behavior. Errors from the publication resolver below are not
       // caught here and therefore fail closed.
-      const code = (error as { code?: unknown })?.code;
-      if (code === '42P01' || code === '42703') return true;
+      const databaseError = error as { code?: unknown; message?: unknown };
+      const code = databaseError.code;
+      const message = typeof databaseError.message === 'string' ? databaseError.message : '';
+      const missingEduLinkSchema =
+        (code === '42P01' && message.includes('edu_courses')) ||
+        (code === '42703' && message.includes('native_stage_id'));
+      if (missingEduLinkSchema) return true;
       throw error;
     }
     if (stageIds.length === 0) return true;
