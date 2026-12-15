@@ -23,4 +23,4 @@ CREATE INDEX IF NOT EXISTS edu_class_course_publications_tenant_course_idx
   ON edu_class_course_publications (organization_id, course_id, published_at DESC);
 
 COMMENT ON TABLE edu_class_course_publications IS
-  'Explicit per-class student publication. An edu_class_courses assignment without a publication row is never student-accessible.';
+  'Explicit per-class publication. Assignment alone never grants student access.';
