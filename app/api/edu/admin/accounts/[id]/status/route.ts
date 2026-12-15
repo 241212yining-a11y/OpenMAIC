@@ -76,7 +76,10 @@ export async function POST(request: Request, { params }: Params) {
       }
       await client.query(
         `UPDATE edu_auth_accounts
-            SET status = $3, updated_at = now()
+            SET status = $3,
+                failed_login_attempts = CASE WHEN $3 = 'active' THEN 0 ELSE failed_login_attempts END,
+                locked_until = CASE WHEN $3 = 'active' THEN NULL ELSE locked_until END,
+                updated_at = now()
           WHERE id = $1 AND organization_id = $2`,
         [account.account_id, admin.organization_id, parsed.data.status],
       );
