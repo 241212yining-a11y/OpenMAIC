@@ -187,6 +187,15 @@ export async function POST(request: Request) {
           );
           versionNumber = Number(latest.rows[0]?.version_number ?? 1);
         }
+        // Linking a native stage into Edu is the privacy boundary: make it
+        // private in the same transaction so an earlier OpenMAIC share state
+        // cannot survive registration in the school course library.
+        await client.query(
+          `UPDATE stage_meta
+              SET is_public = false, published_at = NULL
+            WHERE stage_id = $1`,
+          [parsed.data.stageId],
+        );
         await client.query('COMMIT');
         return withOwnerResponseHeaders(
           apiSuccess({ courseId, stageId: parsed.data.stageId, versionNumber, created }),
