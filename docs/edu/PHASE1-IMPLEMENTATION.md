@@ -302,3 +302,14 @@ Product requirement: learning analytics must be organized by the actual Chinese 
 - Important: migration 011 creates the schema only. It does not fabricate textbook content, curriculum codes, chapter names, or knowledge-point records. Real textbook editions and graph nodes must be imported from authorized/licensed structured datasets and reviewed before activation.
 - Existing quiz attempts and vendor paper-analysis payloads are not yet mapped automatically to assessment items/knowledge nodes. This requires a controlled question-tagging workflow and teacher verification; until then the new knowledge analytics endpoint may return an empty graph/evidence set.
 - No migration execution, data import, build, typecheck, lint, automated test, or live school-data verification was run.
+
+
+## Textbook catalog import and administration (migration 012)
+
+- Added `db/migrations/012_edu_catalog_import_audit.sql` to retain a tenant-independent audit record for each successful catalog import, including source/version, SHA-256 payload fingerprint and imported record counts.
+- Added `/edu/admin/catalog` as the platform catalog management screen. It accepts a JSON catalog file, requests a non-mutating structural validation preview, displays record counts, and requires a separate explicit confirmation before import.
+- Added `GET/POST /api/edu/admin/catalog-import`. The API accepts curriculum standards, textbook editions, ordered knowledge nodes and canonical taxonomy tags. It validates schema, duplicate codes, edition references and parent-before-child references; import writes run in one PostgreSQL transaction and repeated identical files are detected by payload hash.
+- Catalog imports create or update curriculum/textbook records as drafts; they do not activate a textbook edition or claim that imported data is official until a later review/activation workflow. No sample Chinese textbook content is seeded.
+- Catalog management is protected by a verified upstream principal plus the server-only `EDU_PLATFORM_ADMIN_SUBJECTS` allowlist. Configure this as a comma-separated list of exact upstream subject IDs in the deployment secret/configuration store. A school administrator role alone does not grant global catalog-write permission.
+- Apply migration 012 after migration 011. The API requires migrations 011 and 012 to be present. No migration, build, typecheck, lint, automated test, or production authorization test was run during this change.
+- Current limitations: the importer is JSON-first (not XLSX/CSV yet), knowledge nodes must be ordered parent-first, graph relation edges are not part of this import format yet, and tag-code/type conflicts fail the transaction. A future review screen must support draft inspection, provenance review, explicit activation/retirement and version history before schools use catalog entries for formal analytics.
