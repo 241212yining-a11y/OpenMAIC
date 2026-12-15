@@ -105,6 +105,10 @@ export async function POST(request: Request) {
              ON assignment.organization_id = cls.organization_id
             AND assignment.class_id = cls.id
             AND assignment.course_id = $2
+           JOIN edu_class_course_publications publication
+             ON publication.organization_id = cls.organization_id
+            AND publication.class_id = cls.id
+            AND publication.course_id = assignment.course_id
            JOIN edu_courses course
              ON course.organization_id = cls.organization_id
             AND course.id = assignment.course_id
@@ -158,7 +162,7 @@ export async function GET(request: Request) {
       return ownerApiError('TEACHER_ACCESS_REQUIRED', 403, '需要唯一且有效的学校教师身份', headers);
     }
     const classId = new URL(request.url).searchParams.get('classId');
-    if (classId && !/^[0-9a-f-]{36}$/i.test(classId)) {
+    if (classId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(classId)) {
       return ownerApiError('INVALID_CLASS_ID', 400, '班级 ID 无效', headers);
     }
     try {
