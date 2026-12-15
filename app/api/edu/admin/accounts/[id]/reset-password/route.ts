@@ -52,7 +52,7 @@ export async function POST(request: Request, { params }: Params) {
       await client.query(
         `UPDATE edu_auth_accounts
             SET password_salt = $2, password_hash = $3,
-                must_change_password = true, failed_login_attempts = 0,
+                must_change_password = true, status = 'active', failed_login_attempts = 0,
                 locked_until = NULL, password_changed_at = NULL, updated_at = now()
           WHERE id = $1`,
         [account.account_id, credentials.salt, credentials.hash],
