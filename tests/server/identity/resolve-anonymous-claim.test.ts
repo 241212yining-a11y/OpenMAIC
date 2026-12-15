@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { configureOwnerAuthentication, resetOwnerAuthenticationForTests } from '@/lib/server/identity/registry';
+import {
+  configureOwnerAuthentication,
+  resetOwnerAuthenticationForTests,
+} from '@/lib/server/identity/registry';
 import { resolveRequestOwner } from '@/lib/server/identity/resolve';
 import type { OwnerAuthMethod, OwnerPrincipal } from '@/lib/server/identity/types';
 
@@ -57,7 +60,9 @@ describe('owner auth anonymous claim policy', () => {
     const result = await resolveRequestOwner(request);
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.principal.pendingClaim?.fromOwnerId).toBe('anon:123e4567-e89b-42d3-a456-426614174000');
+      expect(result.principal.pendingClaim?.fromOwnerId).toBe(
+        'anon:123e4567-e89b-42d3-a456-426614174000',
+      );
     }
   });
 });
