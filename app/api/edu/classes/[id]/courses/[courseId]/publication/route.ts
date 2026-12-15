@@ -98,16 +98,36 @@ async function changePublication(
         }
 
         const courseResult = await client.query(
-          `SELECT id, owner_membership_id, status
-             FROM edu_courses
-            WHERE organization_id = $1 AND id = $2
-            FOR UPDATE`,
+          `SELECT c.id, c.owner_membership_id, c.status, c.native_stage_id,
+                  owner.upstream_user_id AS owner_upstream_user_id,
+                  stage_meta.owner_id AS native_owner_id,
+                  stage_meta.is_public AS native_is_public
+             FROM edu_courses c
+             JOIN edu_memberships owner
+               ON owner.organization_id = c.organization_id
+              AND owner.id = c.owner_membership_id
+             LEFT JOIN stage_meta ON stage_meta.stage_id = c.native_stage_id
+            WHERE c.organization_id = $1 AND c.id = $2
+            FOR UPDATE OF c`,
           [school.organization_id, courseId],
         );
         const course = courseResult.rows[0];
         if (!course) {
           await client.query('ROLLBACK');
           return ownerNotFound(responseHeaders);
+        }
+        if (
+          !course.native_stage_id ||
+          course.native_owner_id !== course.owner_upstream_user_id ||
+          course.native_is_public !== false
+        ) {
+          await client.query('ROLLBACK');
+          return ownerApiError(
+            'NATIVE_CLASSROOM_NOT_PRIVATE',
+            409,
+            '原生课堂缺失或不属于课程创建者，或课堂未处于私有状态，不能发布给学生',
+            responseHeaders,
+          );
         }
         if (school.role !== 'school_admin' && course.owner_membership_id !== school.id) {
           await client.query('ROLLBACK');
