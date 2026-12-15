@@ -164,10 +164,10 @@ export function ClassManagement() {
               {!selected ? <p className="text-sm text-muted-foreground">选择一个班级查看名册。</p> : <>
                 <h3 className="font-semibold">班级成员</h3>
                 <form onSubmit={addStudent} className="mt-3 flex flex-wrap gap-2">
-                  <input required value={membershipId} onChange={(event) => setMembershipId(event.target.value)} placeholder="已建学生 membership UUID" className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+                  <input required value={membershipId} onChange={(event) => setMembershipId(event.target.value)} placeholder="学校身份同步后的成员编号" className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
                   <button disabled={busy} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">添加学生</button>
                 </form>
-                <p className="mt-2 text-xs leading-5 text-muted-foreground">这里只接受本校已建立的学生成员编号；不会创建账号，也不在此录入姓名、学号等个人信息。</p>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">学生账号必须先由学校可信身份系统同步并核验。此编号仅用于选择已核验的学校成员，不是登录凭证，也不会单独授予课堂权限；不会在此创建账号或录入学号等个人信息。</p>
                 <div className="mt-4 divide-y divide-border">
                   {members.map((member) => (
                     <div key={member.membershipId} className="flex items-center justify-between gap-3 py-3">
