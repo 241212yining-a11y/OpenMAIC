@@ -35,6 +35,7 @@ async function resolveStaff(principal: OwnerPrincipal): Promise<StaffMembership 
 type CourseAccess = {
   stageId: string;
   ownerId: string;
+  canViewAll: boolean;
 };
 
 type StoredAttempt = {
@@ -92,7 +93,8 @@ export async function GET(request: Request, { params }: Params) {
 
       const courseResult = await getEduPool().query<CourseAccess>(
         `SELECT c.native_stage_id AS "stageId",
-                owner.upstream_user_id AS "ownerId"
+                owner.upstream_user_id AS "ownerId",
+                ($4::text = 'school_admin' OR c.owner_membership_id = $3) AS "canViewAll"
            FROM edu_courses c
            JOIN edu_organizations o
              ON o.id = c.organization_id AND o.status = 'active'
@@ -161,9 +163,20 @@ export async function GET(request: Request, { params }: Params) {
             AND attempt.course_id = $2
             AND ($3::uuid IS NULL OR attempt.class_id = $3)
             AND ($4::text IS NULL OR attempt.scene_id = $4)
+            AND (
+              $5::boolean
+              OR EXISTS (
+                SELECT 1
+                  FROM edu_class_members permitted_teacher
+                 WHERE permitted_teacher.organization_id = attempt.organization_id
+                   AND permitted_teacher.class_id = attempt.class_id
+                   AND permitted_teacher.membership_id = $6
+                   AND permitted_teacher.member_type = 'teacher'
+              )
+            )
           ORDER BY attempt.submitted_at DESC
           LIMIT 500`,
-        [staff.organization_id, id, classId, sceneId],
+        [staff.organization_id, id, classId, sceneId, course.canViewAll, staff.id],
       );
 
       const sceneDetails: Record<string, { title: string; questions: QuizQuestionSummary[] }> = {};
