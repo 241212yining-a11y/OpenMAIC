@@ -54,7 +54,10 @@ export default function EduLoginPage() {
         <h1 className="mt-2 text-2xl font-semibold">学校账号登录</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">账号由学校管理员统一开设。平台不提供学生自主注册。</p>
         {error ? (
-          <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+          <p
+            role="alert"
+            className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
+          >
             {error}
           </p>
         ) : null}
