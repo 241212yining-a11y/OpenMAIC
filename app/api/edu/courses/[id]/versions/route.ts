@@ -43,8 +43,8 @@ const outlineSchema = z.object({
 
 async function membership(principal: OwnerPrincipal) {
   if (principal.kind !== 'user' || principal.assurance !== 'verified') return null;
-  const result = await getPool().query<{ id: string; organization_id: string }>(
-    `SELECT m.id, m.organization_id
+  const result = await getPool().query<{ id: string; organization_id: string; role: 'teacher' | 'school_admin' }>(
+    `SELECT m.id, m.organization_id, m.role
        FROM edu_memberships m
        JOIN edu_organizations o ON o.id = m.organization_id AND o.status = 'active'
       WHERE m.upstream_user_id = $1 AND m.status = 'active'
@@ -73,7 +73,7 @@ export async function GET(request: Request, { params }: Params) {
       if (!course.rows[0]) return ownerNotFound(responseHeaders);
       const versions = await getPool().query(
         `SELECT id, version_number AS "versionNumber", outline,
-                created_by AS "createdBy", created_at AS "createdAt"
+                created_at AS "createdAt"
            FROM edu_course_versions
           WHERE organization_id = $1 AND course_id = $2
           ORDER BY version_number DESC LIMIT 100`,
@@ -105,14 +105,18 @@ export async function POST(request: Request, { params }: Params) {
       try {
         await client.query('BEGIN');
         const course = await client.query(
-          `SELECT native_stage_id, title FROM edu_courses
+          `SELECT native_stage_id, title, owner_membership_id FROM edu_courses
             WHERE organization_id = $1 AND id = $2 FOR UPDATE`,
           [school.organization_id, id],
         );
-        const row = course.rows[0] as { native_stage_id: string | null; title: string } | undefined;
+        const row = course.rows[0] as { native_stage_id: string | null; title: string; owner_membership_id: string } | undefined;
         if (!row) {
           await client.query('ROLLBACK');
           return ownerNotFound(responseHeaders);
+        }
+        if (school.role !== 'school_admin' && row.owner_membership_id !== school.id) {
+          await client.query('ROLLBACK');
+          return ownerApiError('COURSE_WRITE_FORBIDDEN', 403, '只有课程创建教师或学校管理员可以创建新版本', responseHeaders);
         }
         const latest = await client.query(
           `SELECT COALESCE(MAX(version_number), 0)::int AS version
