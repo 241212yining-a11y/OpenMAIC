@@ -25,6 +25,55 @@ type CourseVersion = {
   };
 };
 
+type QuizQuestionSummary = {
+  id: string;
+  question: string;
+  type: string;
+  options: Array<{ label: string; value: string }>;
+};
+
+type QuizAttempt = {
+  id: string;
+  classId: string;
+  className: string;
+  studentName: string | null;
+  sceneId: string;
+  sceneTitle: string;
+  answers: Record<string, string | string[]>;
+  objectiveResults: Array<{
+    questionId: string;
+    status: 'correct' | 'incorrect';
+    earned: number;
+  }>;
+  objectiveEarned: number;
+  objectiveTotal: number;
+  needsTeacherReview: boolean;
+  submittedAt: string;
+  questions: QuizQuestionSummary[];
+};
+
+type CourseQuizResults = {
+  attempts: QuizAttempt[];
+  total: number;
+  truncated: boolean;
+};
+
+function answerText(attempt: QuizAttempt, question: QuizQuestionSummary): string {
+  const value = attempt.answers[question.id];
+  if (value === undefined || value === null || value === '') return '未作答';
+  const values = Array.isArray(value) ? value : [value];
+  return values.map((item) =>
+    question.options.find((option) => option.value === item)?.label ?? item,
+  ).join('、');
+}
+
+function attemptSummary(attempt: QuizAttempt): string {
+  if (attempt.objectiveTotal > 0) {
+    return attempt.objectiveEarned + ' / ' + attempt.objectiveTotal + ' 分';
+  }
+  return attempt.needsTeacherReview ? '待教师评阅' : '已提交';
+}
+
 export function SchoolCourseLibrary() {
   const [courses, setCourses] = useState<SchoolCourse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,6 +81,9 @@ export function SchoolCourseLibrary() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [versions, setVersions] = useState<Record<string, CourseVersion[]>>({});
   const [versionLoading, setVersionLoading] = useState<string | null>(null);
+  const [resultsExpanded, setResultsExpanded] = useState<string | null>(null);
+  const [quizResults, setQuizResults] = useState<Record<string, CourseQuizResults>>({});
+  const [resultsLoading, setResultsLoading] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -70,13 +122,64 @@ export function SchoolCourseLibrary() {
     }
   }
 
+  async function toggleResults(courseId: string) {
+    if (resultsExpanded === courseId) {
+      setResultsExpanded(null);
+      return;
+    }
+    setResultsExpanded(courseId);
+    if (quizResults[courseId]) return;
+    setResultsLoading(courseId);
+    setError('');
+    try {
+      const response = await fetch(
+        '/api/edu/courses/' + encodeURIComponent(courseId) + '/quiz-results',
+        { cache: 'no-store' },
+      );
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload?.error?.message || '读取学生答题记录失败。');
+      }
+      setQuizResults((current) => ({
+        ...current,
+        [courseId]: payload.data ?? payload,
+      }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '读取学生答题记录失败。');
+      setResultsExpanded(null);
+    } finally {
+      setResultsLoading(null);
+    }
+  }
+
+  async function refreshResults(courseId: string) {
+    setResultsLoading(courseId);
+    setError('');
+    try {
+      const response = await fetch(
+        '/api/edu/courses/' + encodeURIComponent(courseId) + '/quiz-results',
+        { cache: 'no-store' },
+      );
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error?.message || '刷新学生答题记录失败。');
+      setQuizResults((current) => ({
+        ...current,
+        [courseId]: payload.data ?? payload,
+      }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '刷新学生答题记录失败。');
+    } finally {
+      setResultsLoading(null);
+    }
+  }
+
   return (
     <section className="mt-8 rounded-2xl border border-border bg-card p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
           <p className="text-sm font-medium text-primary">学校教学资源</p>
           <h2 className="mt-1 text-xl font-semibold">学校课程库</h2>
-          <p className="mt-1 text-sm text-muted-foreground">按学校隔离课程数据，查看课程版本并继续进入原生课堂编辑。</p>
+          <p className="mt-1 text-sm text-muted-foreground">按学校隔离课程数据，查看课程版本、学生答题情况并继续进入课堂编辑。</p>
         </div>
         <button type="button" onClick={() => void reload()} disabled={loading} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
           {loading ? '正在刷新…' : '刷新课程库'}
@@ -86,38 +189,116 @@ export function SchoolCourseLibrary() {
       {loading ? <p className="py-8 text-center text-sm text-muted-foreground">正在读取学校课程…</p> :
         courses.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">学校课程库暂时没有课程。教师生成并保存的课程会显示在这里。</p> :
           <div className="mt-4 divide-y divide-border">
-            {courses.map((course) => (
-              <article key={course.id} className="py-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="font-semibold">{course.title}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">{course.subject} · {course.grade} · {course.durationMinutes} 分钟 · V{course.latestVersion ?? 0}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">更新于 {new Date(course.updatedAt).toLocaleString()}</p>
+            {courses.map((course) => {
+              const results = quizResults[course.id];
+              return (
+                <article key={course.id} className="py-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="font-semibold">{course.title}</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">{course.subject} · {course.grade} · {course.durationMinutes} 分钟 · V{course.latestVersion ?? 0}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">更新于 {new Date(course.updatedAt).toLocaleString()}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {course.stageId ? <a href={'/classroom/' + encodeURIComponent(course.stageId)} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">打开课堂</a> : null}
+                      {course.stageId ? (
+                        <button type="button" onClick={() => void toggleResults(course.id)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted">
+                          {resultsExpanded === course.id ? '收起答题结果' : '学生答题结果'}
+                        </button>
+                      ) : null}
+                      <button type="button" onClick={() => void toggleVersions(course.id)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted">
+                        {expanded === course.id ? '收起版本' : '版本历史'}
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {course.stageId ? <a href={'/classroom/' + encodeURIComponent(course.stageId)} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">打开课堂</a> : null}
-                    <button type="button" onClick={() => void toggleVersions(course.id)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted">
-                      {expanded === course.id ? '收起版本' : '版本历史'}
-                    </button>
-                  </div>
-                </div>
-                {expanded === course.id ? (
-                  <div className="mt-3 rounded-xl bg-muted/50 p-4">
-                    {versionLoading === course.id ? <p className="text-sm text-muted-foreground">正在读取版本…</p> :
-                      (versions[course.id] ?? []).length === 0 ? <p className="text-sm text-muted-foreground">暂无版本记录。</p> :
-                        <ol className="space-y-3">
-                          {(versions[course.id] ?? []).map((version) => (
-                            <li key={version.id} className="border-l-2 border-border pl-3">
-                              <p className="text-sm font-medium">版本 V{version.versionNumber}</p>
-                              <p className="mt-1 text-xs text-muted-foreground">{new Date(version.createdAt).toLocaleString()} · {version.outline.sections?.length ?? 0} 个教学环节</p>
-                              {version.outline.learningObjectives?.length ? <p className="mt-1 text-xs text-muted-foreground">教学目标：{version.outline.learningObjectives.join('；')}</p> : null}
-                            </li>
-                          ))}
-                        </ol>}
-                  </div>
-                ) : null}
-              </article>
-            ))}
+
+                  {resultsExpanded === course.id ? (
+                    <div className="mt-4 rounded-xl border border-border bg-muted/30 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h4 className="text-sm font-semibold">学生答题记录</h4>
+                          <p className="mt-1 text-xs text-muted-foreground">仅课程创建教师、任课教师和本校管理员可查看。</p>
+                        </div>
+                        <button type="button" onClick={() => void refreshResults(course.id)} disabled={resultsLoading === course.id} className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-background disabled:opacity-50">
+                          {resultsLoading === course.id ? '正在刷新…' : '刷新记录'}
+                        </button>
+                      </div>
+                      {resultsLoading === course.id && !results ? (
+                        <p className="py-6 text-center text-sm text-muted-foreground">正在读取学生提交…</p>
+                      ) : !results || results.attempts.length === 0 ? (
+                        <p className="py-6 text-center text-sm text-muted-foreground">暂时没有学生提交的测验记录。</p>
+                      ) : (
+                        <>
+                          <p className="mt-3 text-xs text-muted-foreground">
+                            共显示 {results.attempts.length} 条提交记录{results.truncated ? '（仅显示最近 500 条）' : ''}。
+                          </p>
+                          <div className="mt-3 space-y-3">
+                            {results.attempts.map((attempt) => (
+                              <article key={attempt.id} className="rounded-lg border border-border bg-card p-4">
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div>
+                                    <p className="text-sm font-semibold">{attempt.studentName || '学生'} <span className="font-normal text-muted-foreground">· {attempt.className}</span></p>
+                                    <p className="mt-1 text-xs text-muted-foreground">{attempt.sceneTitle} · {new Date(attempt.submittedAt).toLocaleString()}</p>
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="text-sm font-semibold tabular-nums">{attemptSummary(attempt)}</p>
+                                    {attempt.needsTeacherReview ? <p className="mt-1 text-xs text-amber-700">含待教师评阅题</p> : null}
+                                  </div>
+                                </div>
+                                {attempt.questions.length > 0 ? (
+                                  <details className="mt-3 border-t border-border pt-3">
+                                    <summary className="cursor-pointer text-xs font-medium text-primary">查看学生作答内容</summary>
+                                    <div className="mt-3 space-y-3">
+                                      {attempt.questions.map((question, index) => {
+                                        const objective = attempt.objectiveResults.find((item) => item.questionId === question.id);
+                                        return (
+                                          <div key={question.id} className="rounded-lg bg-muted/40 p-3">
+                                            <p className="text-xs text-muted-foreground">第 {index + 1} 题</p>
+                                            <p className="mt-1 whitespace-pre-wrap text-sm font-medium">{question.question}</p>
+                                            <p className="mt-2 whitespace-pre-wrap text-sm">
+                                              学生作答：{answerText(attempt, question)}
+                                            </p>
+                                            {objective ? (
+                                              <p className={'mt-1 text-xs ' + (objective.status === 'correct' ? 'text-emerald-700' : 'text-muted-foreground')}>
+                                                {objective.status === 'correct' ? '正确' : '错误'} · 得分 {objective.earned}
+                                              </p>
+                                            ) : question.type === 'short_answer' ? (
+                                              <p className="mt-1 text-xs text-amber-700">待教师评阅</p>
+                                            ) : null}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </details>
+                                ) : (
+                                  <p className="mt-3 text-xs text-muted-foreground">当前课程版本无法读取题目描述，仍可查看本次客观题得分与提交时间。</p>
+                                )}
+                              </article>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ) : null}
+
+                  {expanded === course.id ? (
+                    <div className="mt-3 rounded-xl bg-muted/50 p-4">
+                      {versionLoading === course.id ? <p className="text-sm text-muted-foreground">正在读取版本…</p> :
+                        (versions[course.id] ?? []).length === 0 ? <p className="text-sm text-muted-foreground">暂无版本记录。</p> :
+                          <ol className="space-y-3">
+                            {(versions[course.id] ?? []).map((version) => (
+                              <li key={version.id} className="border-l-2 border-border pl-3">
+                                <p className="text-sm font-medium">版本 V{version.versionNumber}</p>
+                                <p className="mt-1 text-xs text-muted-foreground">{new Date(version.createdAt).toLocaleString()} · {version.outline.sections?.length ?? 0} 个教学环节</p>
+                                {version.outline.learningObjectives?.length ? <p className="mt-1 text-xs text-muted-foreground">教学目标：{version.outline.learningObjectives.join('；')}</p> : null}
+                              </li>
+                            ))}
+                          </ol>}
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
           </div>}
     </section>
   );
