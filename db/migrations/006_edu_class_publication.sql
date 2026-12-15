@@ -2,6 +2,9 @@
 -- A class/course assignment alone never grants student access.
 -- Apply after migrations 001-005.
 
+CREATE UNIQUE INDEX IF NOT EXISTS edu_class_courses_tenant_triple_uidx
+  ON edu_class_courses (organization_id, class_id, course_id);
+
 CREATE TABLE IF NOT EXISTS edu_class_course_publications (
   organization_id UUID NOT NULL,
   class_id UUID NOT NULL,
