@@ -63,7 +63,14 @@ export async function POST(request: Request) {
         [principal.ownerId],
       );
       const account = result.rows[0];
-      if (!account || !(await verifyManagedPassword(parsed.data.currentPassword, account.password_salt, account.password_hash))) {
+      if (
+        !account ||
+        !(await verifyManagedPassword(
+          parsed.data.currentPassword,
+          account.password_salt,
+          account.password_hash,
+        ))
+      ) {
         await client.query('ROLLBACK');
         return ownerApiError('CURRENT_PASSWORD_INVALID', 403, '当前密码不正确', responseHeaders);
       }
@@ -95,7 +102,10 @@ export async function POST(request: Request) {
       );
       await client.query('COMMIT');
       return withOwnerResponseHeaders(
-        NextResponse.json({ success: true, mustChangePassword: false }, { status: 200, headers: { 'Cache-Control': 'no-store' } }),
+        NextResponse.json(
+          { success: true, mustChangePassword: false },
+          { status: 200, headers: { 'Cache-Control': 'no-store' } },
+        ),
         responseHeaders,
       );
     } catch (error) {
