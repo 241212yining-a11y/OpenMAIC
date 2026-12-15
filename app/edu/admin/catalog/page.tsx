@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 type Counts = { standards:number; editions:number; nodes:number; tags:number };
 type Batch = { id:string; sourceName:string; sourceVersion:string; status:string; standardsCount:number; editionsCount:number; nodesCount:number; tagsCount:number; createdAt:string };
-type CatalogState = { editions:Array<{id:string;subjectName:string;gradeName:string;editionName:string;publisherName:string;textbookName:string;volumeName:string;status:string}>; tags:Array<{id:string;code:string;type:string;name:string;status:string}>; batches:Batch[] };
+type CatalogState = { standards:Array<{id:string;code:string;name:string;version:string;status:string}>; editions:Array<{id:string;subjectName:string;gradeName:string;editionName:string;publisherName:string;textbookName:string;volumeName:string;status:string}>; tags:Array<{id:string;code:string;type:string;name:string;status:string}>; batches:Batch[] };
 
 const example = `{
   "sourceName": "经授权的教材目录数据来源",
@@ -56,6 +56,20 @@ export default function EduCatalogAdminPage() {
     setCatalog(payload.data??payload);
   }
   useEffect(()=>{ void refresh().catch((e)=>setError(e instanceof Error?e.message:'读取失败')); },[]);
+
+
+  async function changeCatalogStatus(kind:'curriculum-standards'|'catalog',id:string,status:'active'|'retired') {
+    setBusy(true);setError('');setNotice('');
+    try {
+      const endpoint=kind==='catalog'?'/api/edu/admin/catalog/'+encodeURIComponent(id)+'/status':'/api/edu/admin/curriculum-standards/'+encodeURIComponent(id)+'/status';
+      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status,reason:'平台管理员在教材目录审核页面执行状态变更'})});
+      const payload=await response.json();
+      if(!response.ok) throw new Error(payload?.message||payload?.error?.message||'目录状态更新失败');
+      setNotice(status==='active'?'审核通过，目录已启用。':'目录已停用。');
+      await refresh();
+    } catch(e) { setError(e instanceof Error?e.message:'目录状态更新失败'); }
+    finally { setBusy(false); }
+  }
 
   async function validate() {
     if(!fileText) return;
@@ -120,12 +134,17 @@ export default function EduCatalogAdminPage() {
       </section>
 
       <section className="rounded-xl border border-border bg-card p-5">
+        <h2 className="font-semibold">课程标准审核</h2>
+        {catalog?.standards.length?<div className="mt-3 divide-y divide-border">{catalog.standards.map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-sm font-medium">{s.name} · {s.version}</p><p className="text-xs text-muted-foreground">{s.code} · {s.status==='active'?'已启用':s.status==='retired'?'已停用':'待审核'}</p></div><div className="flex gap-2">{s.status!=='active'?<button type="button" disabled={busy} onClick={()=>void changeCatalogStatus('curriculum-standards',s.id,'active')} className="rounded-lg border border-border px-3 py-1.5 text-xs disabled:opacity-50">审核并启用</button>:<button type="button" disabled={busy} onClick={()=>void changeCatalogStatus('curriculum-standards',s.id,'retired')} className="rounded-lg border border-border px-3 py-1.5 text-xs disabled:opacity-50">停用</button>}</div></div>)}</div>:<p className="mt-3 text-sm text-muted-foreground">暂无课程标准。</p>}
+      </section>
+
+      <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="font-semibold">当前目录概览</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div className="rounded-lg bg-muted/40 p-4"><p className="text-sm text-muted-foreground">教材版本</p><p className="mt-1 text-2xl font-semibold tabular-nums">{catalog?.editions.length??'—'}</p></div>
           <div className="rounded-lg bg-muted/40 p-4"><p className="text-sm text-muted-foreground">统一标签</p><p className="mt-1 text-2xl font-semibold tabular-nums">{catalog?.tags.length??'—'}</p></div>
         </div>
-        {catalog?.editions.length?<div className="mt-4 divide-y divide-border">{catalog.editions.slice(0,20).map((e)=><div key={e.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><div><p className="font-medium">{e.subjectName} · {e.gradeName} · {e.editionName}</p><p className="mt-1 text-xs text-muted-foreground">{e.publisherName} · {e.textbookName} {e.volumeName}</p></div><span className="text-xs text-muted-foreground">{e.status==='active'?'已启用':'草稿'}</span></div>)}</div>:<p className="mt-4 text-sm text-muted-foreground">尚无教材版本目录。请在获得授权的教材数据后导入。</p>}
+        {catalog?.editions.length?<div className="mt-4 divide-y divide-border">{catalog.editions.slice(0,20).map((e)=><div key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><div><p className="font-medium">{e.subjectName} · {e.gradeName} · {e.editionName}</p><p className="mt-1 text-xs text-muted-foreground">{e.publisherName} · {e.textbookName} {e.volumeName} · {e.status==='active'?'已启用':e.status==='retired'?'已停用':'待审核'}</p></div><div>{e.status!=='active'?<button type="button" disabled={busy} onClick={()=>void changeCatalogStatus('catalog',e.id,'active')} className="rounded-lg border border-border px-3 py-1.5 text-xs disabled:opacity-50">审核并启用</button>:<button type="button" disabled={busy} onClick={()=>void changeCatalogStatus('catalog',e.id,'retired')} className="rounded-lg border border-border px-3 py-1.5 text-xs disabled:opacity-50">停用</button>}</div></div>)}</div>:<p className="mt-4 text-sm text-muted-foreground">尚无教材版本目录。请在获得授权的教材数据后导入。</p>}
       </section>
 
       <section className="rounded-xl border border-border bg-card p-5">
