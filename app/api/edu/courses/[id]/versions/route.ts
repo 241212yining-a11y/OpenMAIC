@@ -7,6 +7,7 @@ import { ownerApiError, ownerNotFound, withOwnerResponseHeaders } from '@/lib/se
 import { getOwnerScopedDocumentStore } from '@/lib/server/agent-runtime/owner-scoped-documents';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
+import { MAX_COMMAND_BODY_BYTES, readJsonBody } from '@/lib/server/generation/run/input';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -91,11 +92,12 @@ export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
   return withRequestOwner(request, async (principal, responseHeaders) => {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return ownerNotFound(responseHeaders);
-    const raw = await request.json().catch(() => null);
+    const body = await readJsonBody(request, MAX_COMMAND_BODY_BYTES);
+    if (!body.ok) return ownerApiError('INVALID_REQUEST', body.status, body.message, responseHeaders);
     const parsed = z.object({
       expectedLatestVersion: z.number().int().positive(),
       outline: outlineSchema,
-    }).safeParse(raw);
+    }).safeParse(body.value);
     if (!parsed.success) return ownerApiError('INVALID_INPUT', 400, '课程版本内容无效', responseHeaders);
 
     try {
