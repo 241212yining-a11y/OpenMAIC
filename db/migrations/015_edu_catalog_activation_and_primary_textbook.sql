@@ -1,4 +1,18 @@
 -- Catalog activation audit and one-primary-edition invariant.
+WITH ranked_primary AS (
+  SELECT organization_id,course_version_id,textbook_edition_id,
+         row_number() OVER (PARTITION BY organization_id,course_version_id ORDER BY created_at,textbook_edition_id) AS position
+    FROM edu_course_version_textbook_editions
+   WHERE is_primary=true
+)
+UPDATE edu_course_version_textbook_editions p
+   SET is_primary=false
+  FROM ranked_primary r
+ WHERE p.organization_id=r.organization_id
+   AND p.course_version_id=r.course_version_id
+   AND p.textbook_edition_id=r.textbook_edition_id
+   AND r.position>1;
+
 CREATE UNIQUE INDEX IF NOT EXISTS edu_course_version_one_primary_textbook_uidx
   ON edu_course_version_textbook_editions(organization_id,course_version_id)
   WHERE is_primary = true;
