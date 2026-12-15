@@ -5,6 +5,7 @@ import { apiSuccess } from '@/lib/server/api-response';
 import { ownerApiError, ownerNotFound, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
+import { getOwnerScopedDocumentStore } from '@/lib/server/agent-runtime/owner-scoped-documents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,10 +46,13 @@ export async function GET(request: Request, { params }: Params) {
                 a.short_answer_results AS "shortAnswerResults",a.teacher_feedback AS "teacherFeedback",
                 a.final_earned AS "finalEarned",a.final_total AS "finalTotal",
                 a.submitted_at AS "submittedAt",m.display_name AS "studentName",
-                a.student_membership_id AS "studentMembershipId"
+                a.student_membership_id AS "studentMembershipId",
+                owner.upstream_user_id AS "ownerId"
            FROM edu_student_quiz_attempts a
            JOIN edu_courses c ON c.organization_id=a.organization_id AND c.id=a.course_id
            JOIN edu_memberships m ON m.organization_id=a.organization_id AND m.id=a.student_membership_id
+           JOIN edu_courses course ON course.organization_id=a.organization_id AND course.id=a.course_id
+           JOIN edu_memberships owner ON owner.organization_id=course.organization_id AND owner.id=course.owner_membership_id
            JOIN edu_classes cls ON cls.organization_id=a.organization_id AND cls.id=a.class_id
           WHERE a.organization_id=$1 AND a.class_id=$2
             AND cls.status='active'
@@ -61,7 +65,23 @@ export async function GET(request: Request, { params }: Params) {
                    a.submitted_at DESC
           LIMIT 300`,
         [school.organization_id,classId,school.role,school.id]);
-      const response = withOwnerResponseHeaders(apiSuccess({ attempts: result.rows }),headers);
+      const documentCache = new Map<string, { scenes: Array<{ id: string; type: string; content: { type: string; questions: Array<{ id: string; question: string; type: string; points?: number }> } }> } | null>();
+      const attempts: Array<Record<string, unknown>> = [];
+      for (const raw of result.rows as Array<Record<string, unknown> & { ownerId: string; stageId: string; sceneId: string }>) {
+        let document = documentCache.get(raw.stageId);
+        if (document === undefined) {
+          const loaded = await (await getOwnerScopedDocumentStore(raw.ownerId)).loadDocument(raw.stageId);
+          document = loaded as typeof document;
+          documentCache.set(raw.stageId, document);
+        }
+        const scene = document?.scenes.find((item) => item.id === raw.sceneId && item.type === 'quiz' && item.content.type === 'quiz');
+        const questions = scene ? scene.content.questions.map((question) => ({
+          id: question.id, question: question.question, type: question.type, points: question.points ?? 1,
+        })) : [];
+        const { ownerId: _ownerId, ...publicRow } = raw;
+        attempts.push({ ...publicRow, questions });
+      }
+      const response = withOwnerResponseHeaders(apiSuccess({ attempts }),headers);
       response.headers.set('Cache-Control','private, no-store');
       return response;
     } catch (error) {
