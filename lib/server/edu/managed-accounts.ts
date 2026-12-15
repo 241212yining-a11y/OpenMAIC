@@ -42,14 +42,22 @@ function passwordPepper(): string {
 
 async function derivePassword(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
-    scryptCallback(password + passwordPepper(), salt, PASSWORD_BYTES, SCRYPT_OPTIONS, (error, key) => {
+    scryptCallback(
+      password + passwordPepper(),
+      salt,
+      PASSWORD_BYTES,
+      SCRYPT_OPTIONS,
+      (error, key) => {
       if (error) reject(error);
-      else resolve(key as Buffer);
-    });
+        else resolve(key as Buffer);
+      },
+    );
   });
 }
 
-export async function hashManagedPassword(password: string): Promise<{ salt: string; hash: string }> {
+export async function hashManagedPassword(
+  password: string,
+): Promise<{ salt: string; hash: string }> {
   const salt = randomBytes(16);
   const hash = await derivePassword(password, salt);
   return { salt: salt.toString('base64url'), hash: hash.toString('base64url') };
@@ -85,7 +93,10 @@ export function hashSessionToken(token: string): string {
 
 export function sessionCookie(token: string): string {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `openmaic_edu_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}${secure}`;
+  return (
+    `openmaic_edu_session=${token}; Path=/; HttpOnly; SameSite=Lax; ` +
+    `Max-Age=${SESSION_TTL_SECONDS}${secure}`
+  );
 }
 
 export function clearSessionCookie(): string {
