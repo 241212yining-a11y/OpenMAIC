@@ -9,7 +9,7 @@ import {
   sessionCookie,
   validatePasswordPolicy,
   verifyManagedPassword,
-} from './managed-accounts';
+} from '@/lib/server/edu/managed-accounts';
 
 const previousPepper = process.env.EDU_AUTH_PEPPER;
 
