@@ -122,11 +122,11 @@ The education SQL migration must be applied before enabling this endpoint. The e
 ## Trusted student identity and access boundary (next phase)
 
 - Migration `004_edu_trusted_identity.sql` adds identity provenance to `edu_memberships`: `identity_source`, canonical `identity_issuer`, opaque `identity_subject`, verification timestamp and synchronization timestamp. Existing rows are intentionally marked `unverified`; the migration does not silently trust legacy student records.
-- A student is eligible for the student API only when the current request resolves through OpenMAIC's configured host identity method to a `kind=user`, `assurance=verified` principal, and exactly one active student membership maps to that principal's server-derived `ownerId` with trusted `school_sso` or `school_sis` provenance and a verified issuer/subject mapping.
+- A student is eligible for the student API only when the current request resolves through OpenMAIC's configured host identity method to a `kind=user`, `assurance=verified` principal, and exactly one active student membership maps to that principal's server-derived `ownerId` with trusted `school_sso`, `school_sis` or `school_managed` provenance and a verified issuer/subject mapping.
 - `GET /api/edu/student/me` derives the student entirely from the verified request principal. It accepts no student ID, membership ID, class ID or organization ID. It returns only the student's display name, school name and active class memberships.
 - Class roster addition now requires a student target to have trusted identity provenance. A browser-submitted membership UUID is only a lookup reference; it cannot create a membership, authenticate a student, or grant classroom access.
-- The school must integrate its own trusted SSO/SIS identity provider. Its server-side adapter must validate issuer, signature/session, audience, expiry and subject; map the stable issuer-scoped subject to the OpenMAIC host identity principal; and provision/update the Edu membership through a trusted server-side administrative sync path. Do not expose a generic client-facing membership-provisioning endpoint.
-- No specific SAML/OIDC/SIS vendor has been assumed. Until the school selects and configures its identity provider and the trusted server-side provisioning adapter, student access remains fail-closed. Existing manually created student rows remain unverified.
+- The first-party school-managed provider now authenticates administrator-provisioned accounts through the existing OpenMAIC owner identity seam. Its immutable subject is a server-generated account identifier, not the username or any browser-submitted student ID. Schools that later integrate SSO/SIS can add a trusted host adapter without changing Edu's authorization rules.
+- Managed account login remains opt-in and requires migration 005 plus a server-only pepper. Existing manually created student rows remain unverified until they are provisioned through a trusted source.
 - Student classroom access is not implemented by this change. Before it is enabled, a separate Edu authorization service must verify the verified student principal, active school membership, class membership, explicit course publication, class-course assignment and private classroom ownership on every request. A native stage ID alone must never grant access.
 - Apply migrations 001 through 004 in order. No live migration, build, lint, automated test or school SSO end-to-end test has been run in this GitHub-only session.
 
@@ -162,3 +162,16 @@ The education SQL migration must be applied before enabling this endpoint. The e
 - Login uses school code + username + password, a short-lived HttpOnly SameSite=Lax session cookie, per-account failed-login lockout and active organization/membership checks. Temporary passwords are shown once to the authorized administrator with `Cache-Control: no-store`; they are excluded from logs and audit metadata. Passwords require at least 12 characters after first login.
 - Password reset revokes all existing sessions and forces a password change. Disabling an account revokes sessions and deletes its class memberships; re-enabling does not restore those memberships.
 - The first school administrator bootstrap, administrator UI, tests, migration execution, build/typecheck and live authentication verification are not yet complete. Do not enable the feature flag in production until those gates are completed.
+
+
+## School-managed account implementation (current slice)
+
+- Migration 005 adds `edu_auth_accounts`, `edu_auth_sessions` and `edu_account_audit_events`, and adds `school_managed` to trusted identity provenance.
+- `lib/server/identity/host/edu-managed-auth.ts` registers a verified principal through the existing OpenMAIC owner identity method contract. Enable only with `EDU_MANAGED_AUTH_ENABLED=true`; configure `EDU_AUTH_PEPPER` (32+ characters) as a server-only secret.
+- Login: `/edu/login` and `POST /api/edu/auth/login` (school code + username + password). First login is restricted to the password-change flow until the temporary password is rotated.
+- Password/session APIs: `GET /api/edu/auth/me`, `POST /api/edu/auth/change-password`, `POST /api/edu/auth/logout`.
+- Admin UI: `/edu/admin/accounts`; APIs: `GET/POST /api/edu/admin/accounts`, `POST /api/edu/admin/accounts/[id]/reset-password`, and `POST /api/edu/admin/accounts/[id]/status`.
+- Bootstrap: `pnpm edu:bootstrap-admin` creates the first school administrator for an existing active school code. It is a one-time deployment/operator action and prints a temporary password once. Do not expose it as a public endpoint.
+- Temporary passwords are random, one-time display values delivered by the administrator. Passwords are stored as salted scrypt hashes with a server-only pepper. Sessions are opaque token hashes, eight-hour expiry, and revocation on reset/disable. Disabling also removes class memberships; re-enabling requires class assignment again.
+- Added unit coverage in `lib/server/edu/managed-accounts.test.ts`; tests have not yet been run. No build, typecheck, live migration or end-to-end login test has been run.
+- Student classroom access is still not implemented. The student home page is intentionally a holding page and does not expose native stage content.
