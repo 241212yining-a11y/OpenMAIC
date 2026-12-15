@@ -99,7 +99,6 @@ export async function GET(request: Request, { params }: Params) {
            JOIN edu_memberships owner
              ON owner.organization_id = c.organization_id
             AND owner.id = c.owner_membership_id
-            AND owner.status = 'active'
            JOIN stage_meta native_stage
              ON native_stage.stage_id = c.native_stage_id
             AND native_stage.owner_id = owner.upstream_user_id
