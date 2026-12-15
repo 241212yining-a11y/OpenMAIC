@@ -41,7 +41,7 @@ function passwordPepper(): string {
 }
 
 async function derivePassword(password: string, salt: Buffer): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
+  return new Promise<Buffer>((resolve, reject) => {
     scryptCallback(password + passwordPepper(), salt, PASSWORD_BYTES, SCRYPT_OPTIONS, (error, key) => {
       if (error) reject(error);
       else resolve(key as Buffer);
