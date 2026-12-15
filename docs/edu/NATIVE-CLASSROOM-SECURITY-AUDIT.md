@@ -72,12 +72,12 @@ The first student-facing read-only slice is now present on `openmaic-edu`:
 4. Slide asset references are resolved through the existing media lease hook in the context of the current stage. Reads through `/api/persistence/assets/*` now add an Edu student gate: the asset must be referenced by an Edu-linked stage for which the request principal is either the verified owning teacher or a student with active membership and an explicit publication. The existing owner-asset store continues to enforce asset ownership/committed-reference rules after this additional gate.
 5. Edu student classroom media responses are marked `private, no-store`, including byte-range responses. The generic OpenMAIC owner-scoped classroom remains separate.
 
-This is intentionally a read-only teaching surface. Quiz options are currently displayed as a preview only; there is no answer submission, auto-grading, attendance, discussion write, progress persistence, or teacher analytics yet. The page does not expose PBL/interactive runtime state.
+This is a controlled teaching surface: slide playback is read-only, while quiz scenes have a separate server-authoritative submission endpoint and objective grading. Attendance, discussion writes, group membership, interval-practice scheduling, cross-session learning progress and manual teacher grading/feedback are not yet implemented. The page does not expose PBL/interactive runtime state.
 
 ## Remaining gates
 
 - This is not yet a complete student classroom runtime. The native `/classroom/[id]` shell and generic `/api/stages/*` routes remain owner-scoped and are not the student UI/API. Student clients must use the Edu adapter; do not link students to the native classroom URL.
-- The Edu adapter currently exposes a read-only document response. Scene interaction writes, quiz submissions, discussion messages, group membership, learning analytics, and teacher dashboards still need separate tenant-aware routes and data models.
+- The Edu document adapter remains read-only for slides and non-quiz scenes. Quiz submissions and a teacher results view are implemented separately; discussion messages, group membership, interval practice, cross-session learning progress, manual teacher grading/feedback and richer analytics still need tenant-aware routes and data models.
 - Review all other native content-bearing surfaces (including imports, attachments, audio, generated assets and export providers) before enabling the learner runtime. Video export job endpoints are owner-bound, but the broader export pipeline has not been penetration-tested for Edu documents.
 - Add route/integration tests for anonymous callers, foreign tenant, foreign class, unassigned class, unpublished class-course pair, unapproved course, revoked publication, revoked membership, disabled account, duplicate native-stage links and direct media URL access.
 - Migration 006 has not been executed against a live database. No tests, typecheck or build are claimed as passing.
@@ -85,7 +85,7 @@ This is intentionally a read-only teaching surface. Quiz options are currently d
 
 ## Student read-only verification gates
 
-- The student UI and routes have been committed to the development branch, but are not declared production-ready. Do not expose them to real students until migrations 001–006 are applied, typecheck/build and route/integration tests pass, and a school identity provider has been configured and verified.
+- The student UI, quiz submission path and teacher results view have been committed to the development branch, but are not declared production-ready. Do not expose them to real students until migrations 001–006 are applied, typecheck/build and route/integration tests pass, and a school identity provider has been configured and verified.
 - Add automated tests proving that direct `/api/persistence/assets/{id}/content` reads fail after class publication or membership is revoked, including HEAD and indirect/signed-byte egress; also test the allowed case for a currently published class.
 - Test answer-key stripping at the API boundary with real slide and quiz fixtures. The client-only rendering is not a security boundary; the server serializer is.
 - Verify generated image/audio/video asset refs resolve correctly for a trusted student in a published class, and fail after publication revocation. Verify `Cache-Control: private, no-store` on the Edu document, student media, and asset responses.
@@ -98,3 +98,5 @@ This is intentionally a read-only teaching surface. Quiz options are currently d
 - `GET /api/edu/courses/[id]/quiz-results` is restricted to the course-owning teacher, a teacher currently assigned to one of the course's classes, or a school administrator in the same tenant. It returns submitted answers and score/review status, but no answer keys; the native stage must still match its recorded owner and remain private.
 - `components/edu/StudentClassroomViewer.tsx` provides student answer inputs and submission feedback. `components/edu/SchoolCourseLibrary.tsx` adds a teacher-side result view with class, student display name, scene, score, submission time and per-question answer detail. Short answers remain teacher-review items; the current view does not yet support entering a teacher grade or feedback.
 - The quiz route and UI have been committed, but migration 007, build, automated route tests, and an end-to-end school identity test have not been run. Do not enable real-student quiz submissions until those checks pass.
+
+- The teacher quiz-results API scopes full-course visibility to the course owner or school administrator. A different class teacher can only read attempts for classes where their current teacher membership is recorded.
