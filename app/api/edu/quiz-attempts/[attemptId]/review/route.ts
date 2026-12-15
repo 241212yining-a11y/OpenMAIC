@@ -126,6 +126,43 @@ export async function POST(request: Request, { params }: Params) {
               SET review_status='reviewed',final_earned=$3,final_total=$4,updated_at=now()
             WHERE organization_id=$1 AND quiz_attempt_id=$2`,
           [school.organization_id,attemptId,finalEarned,finalTotal]);
+        const learningRecord = await client.query(
+          `SELECT id FROM edu_student_learning_records WHERE organization_id=$1 AND quiz_attempt_id=$2 LIMIT 1`,
+          [school.organization_id,attemptId],
+        );
+        const learningRecordId=learningRecord.rows[0]?.id as string|undefined;
+        if(learningRecordId){
+          for(const question of shortQuestions){
+            const result=shortResults[question.id];
+            const mappings=await client.query(
+              `SELECT i.id AS item_id,i.textbook_edition_id,k.knowledge_node_id,k.weight
+                 FROM edu_assessment_items i
+                 JOIN edu_course_versions v ON v.organization_id=i.organization_id AND v.id=i.course_version_id AND v.course_id=i.course_id
+                 JOIN edu_assessment_item_knowledge k ON k.item_id=i.id
+                WHERE i.organization_id=$1 AND i.course_id=$2 AND i.scene_id=$3 AND i.question_id=$4
+                  AND i.status='teacher_verified' AND k.verification_status='verified'
+                  AND v.outline->>'nativeStageId'=$5`,
+              [school.organization_id,attempt.course_id,attempt.scene_id,question.id,attempt.stage_id],
+            );
+            for(const mapping of mappings.rows){
+              const weight=Number(mapping.weight);
+              await client.query(
+                `INSERT INTO edu_learning_evidence
+                  (organization_id,class_id,course_id,student_membership_id,learning_record_id,assessment_item_id,
+                   textbook_edition_id,knowledge_node_id,evidence_type,earned_score,total_score,is_correct,
+                   evidence_status,source_payload,occurred_at)
+                 VALUES($1,$2,$3,$4,$5,$6,$7,$8,'quiz_response',$9,$10,NULL,'teacher_verified',$11::jsonb,now())
+                 ON CONFLICT DO NOTHING`,
+                [school.organization_id,attempt.class_id,attempt.course_id,
+                 (await client.query(`SELECT student_membership_id FROM edu_student_quiz_attempts WHERE organization_id=$1 AND id=$2`,[school.organization_id,attemptId])).rows[0]?.student_membership_id,
+                 learningRecordId,mapping.item_id,mapping.textbook_edition_id,mapping.knowledge_node_id,
+                 result.earned*weight,result.total*weight,
+                 JSON.stringify({sceneId:attempt.scene_id,questionId:question.id,weight,grading:'teacher_reviewed'})],
+              );
+            }
+          }
+        }
+
         await client.query('COMMIT');
         const response=withOwnerResponseHeaders(apiSuccess({reviewed:true,finalEarned,finalTotal,reviewStatus:'reviewed'}),headers);
         response.headers.set('Cache-Control','private, no-store');
