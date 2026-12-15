@@ -67,23 +67,24 @@ async function resolveMembership(principal: OwnerPrincipal): Promise<Membership 
   return result.rows.length === 1 ? result.rows[0] : null;
 }
 
-async function resolveSchool(principal: OwnerPrincipal, responseHeaders: Headers) {
+async function resolveSchool(principal: OwnerPrincipal, responseHeaders: Headers): Promise<{ membership: Membership | null; response: Response | null }> {
   try {
     const membership = await resolveMembership(principal);
     if (!membership) {
-      return { response: ownerApiError('TEACHER_ACCESS_REQUIRED', 403, '当前账号尚未绑定唯一且有效的学校教师身份', responseHeaders) };
+      return { membership: null, response: ownerApiError('TEACHER_ACCESS_REQUIRED', 403, '当前账号尚未绑定唯一且有效的学校教师身份', responseHeaders) };
     }
-    return { membership };
+    return { membership, response: null };
   } catch (error) {
     console.error('[edu] course library membership lookup failed', error);
-    return { response: ownerApiError('EDU_IDENTITY_NOT_READY', 503, '学校身份服务或数据库尚未配置，请联系管理员', responseHeaders) };
+    return { membership: null, response: ownerApiError('EDU_IDENTITY_NOT_READY', 503, '学校身份服务或数据库尚未配置，请联系管理员', responseHeaders) };
   }
 }
 
 export async function GET(request: Request) {
   return withRequestOwner(request, async (principal, responseHeaders) => {
     const school = await resolveSchool(principal, responseHeaders);
-    if (school.response) return school.response;
+    if (school.response || !school.membership) return school.response ?? ownerApiError('TEACHER_ACCESS_REQUIRED', 403, '当前账号尚未绑定唯一且有效的学校教师身份', responseHeaders);
+    const membership = school.membership;
     try {
       const result = await getPool().query(
         `SELECT c.id, c.native_stage_id AS "stageId", c.title, c.subject,
@@ -99,7 +100,7 @@ export async function GET(request: Request) {
           WHERE c.organization_id = $1
           ORDER BY c.updated_at DESC
           LIMIT 200`,
-        [school.membership.organization_id],
+        [membership.organization_id],
       );
       return withOwnerResponseHeaders(apiSuccess({ courses: result.rows }), responseHeaders);
     } catch (error) {
@@ -117,7 +118,8 @@ export async function POST(request: Request) {
       return ownerApiError('INVALID_INPUT', 400, '课程信息不完整，无法保存到学校课程库', responseHeaders);
     }
     const school = await resolveSchool(principal, responseHeaders);
-    if (school.response) return school.response;
+    if (school.response || !school.membership) return school.response ?? ownerApiError('TEACHER_ACCESS_REQUIRED', 403, '当前账号尚未绑定唯一且有效的学校教师身份', responseHeaders);
+    const membership = school.membership;
 
     // The native document store is the ownership boundary. A stage id from a
     // client is never trusted until this principal can load that exact document.
@@ -136,8 +138,8 @@ export async function POST(request: Request) {
            DO NOTHING
            RETURNING id`,
           [
-            school.membership.organization_id,
-            school.membership.id,
+            membership.organization_id,
+            membership.id,
             parsed.data.stageId,
             parsed.data.title,
             parsed.data.subject,
@@ -152,7 +154,7 @@ export async function POST(request: Request) {
             `SELECT id FROM edu_courses
               WHERE organization_id = $1 AND native_stage_id = $2
               FOR UPDATE`,
-            [school.membership.organization_id, parsed.data.stageId],
+            [membership.organization_id, parsed.data.stageId],
           );
           courseId = existing.rows[0]?.id as string | undefined;
         }
@@ -164,7 +166,7 @@ export async function POST(request: Request) {
                (organization_id, course_id, version_number, outline, source_material_refs, created_by)
              VALUES ($1, $2, 1, $3::jsonb, '[]'::jsonb, $4)`,
             [
-              school.membership.organization_id,
+              membership.organization_id,
               courseId,
               JSON.stringify({
                 ...parsed.data.outline,
@@ -179,7 +181,7 @@ export async function POST(request: Request) {
             `SELECT version_number FROM edu_course_versions
               WHERE organization_id = $1 AND course_id = $2
               ORDER BY version_number DESC LIMIT 1`,
-            [school.membership.organization_id, courseId],
+            [membership.organization_id, courseId],
           );
           versionNumber = Number(latest.rows[0]?.version_number ?? 1);
         }
