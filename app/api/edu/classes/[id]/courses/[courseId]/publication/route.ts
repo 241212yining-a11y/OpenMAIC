@@ -116,19 +116,6 @@ async function changePublication(
           await client.query('ROLLBACK');
           return ownerNotFound(responseHeaders);
         }
-        if (
-          !course.native_stage_id ||
-          course.native_owner_id !== course.owner_upstream_user_id ||
-          course.native_is_public !== false
-        ) {
-          await client.query('ROLLBACK');
-          return ownerApiError(
-            'NATIVE_CLASSROOM_NOT_PRIVATE',
-            409,
-            '原生课堂缺失或不属于课程创建者，或课堂未处于私有状态，不能发布给学生',
-            responseHeaders,
-          );
-        }
         if (school.role !== 'school_admin' && course.owner_membership_id !== school.id) {
           await client.query('ROLLBACK');
           return ownerApiError('COURSE_PUBLICATION_FORBIDDEN', 403, '教师只能发布自己创建的课程', responseHeaders);
@@ -145,6 +132,19 @@ async function changePublication(
         }
 
         if (publish) {
+          if (
+            !course.native_stage_id ||
+            course.native_owner_id !== course.owner_upstream_user_id ||
+            course.native_is_public !== false
+          ) {
+            await client.query('ROLLBACK');
+            return ownerApiError(
+              'NATIVE_CLASSROOM_NOT_PRIVATE',
+              409,
+              '原生课堂缺失或不属于课程创建者，或课堂未处于私有状态，不能发布给学生',
+              responseHeaders,
+            );
+          }
           if (course.status !== 'published') {
             await client.query('ROLLBACK');
             return ownerApiError('COURSE_NOT_APPROVED', 409, '课程尚未通过学校管理员审核，不能发布给学生', responseHeaders);
