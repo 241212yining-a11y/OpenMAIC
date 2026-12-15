@@ -103,7 +103,7 @@ export async function POST(request: Request) {
         const created = await client.query(
           `INSERT INTO edu_classes
              (organization_id, name, grade_label, academic_year, created_by)
-           VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), $5)
+           VALUES ($1, $2, NULLIF($3, ''), $4, $5)
            RETURNING id, name, grade_label AS "gradeLabel",
                      academic_year AS "academicYear", status,
                      created_at AS "createdAt"`,
