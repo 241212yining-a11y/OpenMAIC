@@ -45,10 +45,6 @@ export async function resolveEduStageStudentAccess(
   principal: OwnerPrincipal,
   stageId: string,
 ): Promise<EduStageStudentAccess | null> {
-  if (principal.kind !== 'user' || principal.assurance !== 'verified') {
-    return null;
-  }
-
   const result = await getPool().query<EduStageStudentAccess>(
     `SELECT c.id AS "courseId",
             c.organization_id AS "organizationId",
@@ -97,10 +93,15 @@ export async function resolveEduStageStudentAccess(
        LEFT JOIN edu_memberships principal_membership
          ON principal_membership.organization_id = c.organization_id
         AND principal_membership.upstream_user_id = $2
+        AND $3::boolean
       WHERE c.native_stage_id = $1
       ORDER BY c.created_at
       LIMIT 2`,
-    [stageId, principal.ownerId],
+    [
+      stageId,
+      principal.ownerId,
+      principal.kind === 'user' && principal.assurance === 'verified',
+    ],
   );
 
   // A native stage must map to exactly one Edu course across all tenants.
