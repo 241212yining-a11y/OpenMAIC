@@ -66,6 +66,8 @@ export async function POST(request: Request) {
            ON m.organization_id = a.organization_id AND m.id = a.membership_id
          JOIN edu_organizations AS o ON o.id = a.organization_id
         WHERE o.code = $1 AND a.username_normalized = $2
+          AND m.identity_source = 'school_managed'
+          AND m.identity_verified_at IS NOT NULL
         FOR UPDATE OF a`,
       [parsed.data.schoolCode.trim(), normalizeUsername(parsed.data.username)],
     );
