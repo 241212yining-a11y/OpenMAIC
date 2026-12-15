@@ -83,16 +83,14 @@ export async function GET(request:Request,{params}:Params){
            ORDER BY i.updated_at DESC LIMIT 500`,[school.organization_id,id]);
       const [editions,tags]=await Promise.all([
         getPool().query(
-          `SELECT DISTINCT e.id,pin.course_version_id AS "courseVersionId",v.version_number AS "versionNumber",e.subject_name AS "subjectName",e.grade_name AS "gradeName",
+          `SELECT e.id,NULL::uuid AS "courseVersionId",NULL::integer AS "versionNumber",e.subject_name AS "subjectName",e.grade_name AS "gradeName",
                   e.edition_name AS "editionName",e.publisher_name AS "publisherName",
                   e.textbook_name AS "textbookName",e.volume_name AS "volumeName",
                   COALESCE((SELECT jsonb_agg(jsonb_build_object('id',n.id,'code',n.node_code,'name',n.name,'type',n.node_type) ORDER BY n.sort_order,n.node_code)
                     FROM edu_knowledge_nodes n WHERE n.textbook_edition_id=e.id AND n.status='active'),'[]'::jsonb) AS nodes
-             FROM edu_textbook_editions e JOIN edu_course_version_textbook_editions pin
-               ON pin.textbook_edition_id=e.id
-             JOIN edu_course_versions v ON v.id=pin.course_version_id AND v.course_id=$2 AND v.organization_id=$1
+             FROM edu_textbook_editions e
             WHERE e.status='active' ORDER BY e.subject_name,e.grade_name,e.edition_name`,
-          [school.organization_id,id]),
+          []),
         getPool().query(`SELECT tag_code AS code,tag_type AS type,name FROM edu_taxonomy_tags WHERE status='active' ORDER BY tag_type,name`)
       ]);
       const response=withOwnerResponseHeaders(apiSuccess({items:rows.rows,editions:editions.rows,tags:tags.rows}),headers);
