@@ -123,9 +123,14 @@ export async function POST(request: Request) {
       return json({ error: { code: 'EDU_IDENTITY_NOT_READY', message: '学校身份服务或数据库尚未配置，请联系管理员' } }, 503);
     }
 
+    const requirement = buildRequirement(parsed.data);
+    if (requirement.length > 20_000) {
+      return json({ error: { code: 'INVALID_INPUT', message: '教师审核后的课程设计内容过长，请精简部分活动描述' } }, 400);
+    }
+
     try {
       const run = await startGenerationRun(principal.ownerId, {
-        requirement: buildRequirement(parsed.data),
+        requirement,
         materialIds: [],
         interactive: true,
         taskEngine: false,
