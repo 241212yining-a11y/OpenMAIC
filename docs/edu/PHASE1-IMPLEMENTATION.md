@@ -192,3 +192,16 @@ EDU_BOOTSTRAP_ADMIN_NAME=<first-admin-display-name>
 Run `pnpm edu:bootstrap-admin` once in the deployment environment to create the first school administrator. The command prints the random temporary password once; deliver it through an approved secure school channel. Remove the bootstrap-only environment variables after use. Do not run the bootstrap command again after the school has an active administrator.
 
 The repository currently contains the opt-in code and schema, but this session did not apply migrations, configure production secrets, run the bootstrap script, execute tests, or verify a live login. The feature flag must remain off until the deployment operator has completed those steps and a build/typecheck plus security review has passed.
+
+
+## Student quiz submission and server-side grading
+
+- Migration `007_edu_student_quiz_attempts.sql` adds tenant-scoped immutable submission records. Apply it after migrations 001-006.
+- `POST /api/edu/classroom/[stageId]/quiz-attempts` accepts only a scene id, an idempotency/attempt UUID and answer values. It never accepts a student id, membership id, organization id or class id as an identity claim.
+- The route derives the student from the verified server principal, requires exactly one active trusted student membership, checks the same organization as the Edu course, verifies active class membership and explicit class-course publication, and loads the native classroom only through the course owner's server-side document store.
+- Objective questions are graded on the server using the persisted native quiz answer key. The response contains correctness/status and earned points only; it never returns answer keys or answer analyses.
+- Short-answer responses are stored as awaiting teacher review. This slice deliberately does not use an LLM as an authoritative grader and does not publish short-answer keys.
+- Attempt UUIDs provide idempotency only; they are not authentication credentials. Reusing an attempt UUID with different answers returns a conflict. Student identity and tenant are always derived server-side.
+- `StudentClassroomViewer` now renders single-choice, multiple-choice and short-answer inputs, submits them to the Edu endpoint and displays objective scores. Students may start a distinct retry after a submission.
+- The teacher-facing review queue, manual short-answer grading, progress dashboards, learning analytics, answer-retention policy and deletion/export workflows remain future work.
+- No migration, build, typecheck, automated test or live school end-to-end request was run in this GitHub-only session. Keep managed authentication disabled until migrations 001-007, server secrets, bootstrap and the full security/test gates are completed.
