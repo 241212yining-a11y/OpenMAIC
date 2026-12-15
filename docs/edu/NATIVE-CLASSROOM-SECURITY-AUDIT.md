@@ -40,7 +40,7 @@ A first-party school-managed provider has now been added as an adapter to the ex
 
 School-admin APIs now create teacher/student accounts, reset passwords and disable/enable accounts within the administrator's own organization. New temporary passwords are returned once to the authorized admin with `Cache-Control: no-store`; passwords are scrypt-hashed and never written to audit metadata. Reset revokes sessions; disable revokes sessions and removes class memberships. Re-enabling does not restore class membership.
 
-The first school administrator bootstrap, administrator UI, comprehensive login abuse controls, automated tests and a full native route inventory remain outstanding. Do not enable the feature flag or student classroom access until those are completed.
+The one-time bootstrap script (`pnpm edu:bootstrap-admin`), school account management UI (`/edu/admin/accounts`), login page (`/edu/login`) and first-login password-change page have now been added. Unit tests were added for password/session primitives but have not been run. Login abuse controls are still basic per-account lockout (five failed attempts, fifteen-minute lock); IP-level throttling, comprehensive automated route tests and a full native route inventory remain outstanding. Do not enable the feature flag in production until migrations, pepper, bootstrap, build and end-to-end verification are complete. Do not enable student classroom access.
 
 ## Verification status
 
