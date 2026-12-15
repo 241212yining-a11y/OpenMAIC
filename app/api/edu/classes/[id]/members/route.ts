@@ -122,22 +122,26 @@ export async function POST(request: Request, { params }: Params) {
       if (parsed.data.memberType === 'teacher' && school.role !== 'school_admin') {
         return ownerApiError('TEACHER_ASSIGNMENT_FORBIDDEN', 403, '新增班级教师仅限学校管理员操作', responseHeaders);
       }
-      const target = await getPool().query<{ role: string }>(
-        `SELECT role FROM edu_memberships
-          WHERE organization_id = $1 AND id = $2 AND status = 'active'`,
-        [school.organization_id, parsed.data.membershipId],
-      );
-      const expectedRole = parsed.data.memberType;
-      if (!target.rows[0] || target.rows[0].role !== expectedRole) {
-        return ownerApiError('MEMBER_NOT_FOUND', 404, '找不到该学校中对应类型的有效成员', responseHeaders);
-      }
       const inserted = await getPool().query(
         `INSERT INTO edu_class_members (organization_id, class_id, membership_id, member_type)
-         VALUES ($1, $2, $3, $4)
+         SELECT m.organization_id, $2, m.id, $4
+           FROM edu_memberships m
+          WHERE m.organization_id = $1 AND m.id = $3
+            AND m.status = 'active' AND m.role = $4
          ON CONFLICT (class_id, membership_id) DO NOTHING
          RETURNING membership_id AS "membershipId"`,
         [school.organization_id, id, parsed.data.membershipId, parsed.data.memberType],
       );
+      if (inserted.rowCount === 0) {
+        const existing = await getPool().query(
+          `SELECT 1 FROM edu_class_members
+            WHERE organization_id = $1 AND class_id = $2 AND membership_id = $3`,
+          [school.organization_id, id, parsed.data.membershipId],
+        );
+        if (existing.rowCount === 0) {
+          return ownerApiError('MEMBER_NOT_FOUND', 404, '找不到该学校中对应类型的有效成员', responseHeaders);
+        }
+      }
       return withOwnerResponseHeaders(
         apiSuccess({ added: inserted.rowCount === 1, membershipId: parsed.data.membershipId }),
         responseHeaders,
