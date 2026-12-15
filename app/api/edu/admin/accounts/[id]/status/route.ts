@@ -27,8 +27,8 @@ export async function POST(request: Request, { params }: Params) {
     const client = await getEduPool().connect();
     try {
       await client.query('BEGIN');
-      const target = await client.query<{ account_id: string; username: string }>(
-        `SELECT a.id AS account_id, a.username
+      const target = await client.query<{ account_id: string; username: string; role: string }>(
+        `SELECT a.id AS account_id, a.username, m.role
            FROM edu_auth_accounts AS a
            JOIN edu_memberships AS m
              ON m.organization_id = a.organization_id AND m.id = a.membership_id
@@ -42,6 +42,21 @@ export async function POST(request: Request, { params }: Params) {
         return ownerApiError('ACCOUNT_NOT_FOUND', 404, '本校账号不存在', responseHeaders);
       }
       const disabled = parsed.data.status === 'disabled';
+      if (disabled && account.role === 'school_admin') {
+        const activeAdmins = await client.query<{ count: string }>(
+          `SELECT COUNT(*)::text AS count
+             FROM edu_memberships AS m
+             JOIN edu_auth_accounts AS a
+               ON a.organization_id = m.organization_id AND a.membership_id = m.id
+            WHERE m.organization_id = $1 AND m.role = 'school_admin'
+              AND m.status = 'active' AND a.status = 'active'`,
+          [admin.organization_id],
+        );
+        if (Number(activeAdmins.rows[0]?.count ?? 0) <= 1) {
+          await client.query('ROLLBACK');
+          return ownerApiError('LAST_SCHOOL_ADMIN', 409, '不能停用本校最后一名有效管理员', responseHeaders);
+        }
+      }
       await client.query(
         `UPDATE edu_auth_accounts SET status = $3, updated_at = now() WHERE id = $1 AND organization_id = $2`,
         [account.account_id, admin.organization_id, parsed.data.status],
