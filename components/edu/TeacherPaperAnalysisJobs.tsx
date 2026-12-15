@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-type SchoolClass = { id: string; name: string; gradeLabel: string | null };
+type SchoolClass = { id: string; name: string; gradeLabel: string | null; isMyClass?: boolean };
 type ClassStudent = { membershipId: string; displayName: string | null; memberType: 'teacher' | 'student' };
 type ClassCourse = { courseId: string; title: string; subject: string; grade: string; status: string; isPublishedToClass: boolean };
 type PaperJob = {
@@ -61,7 +61,7 @@ export function TeacherPaperAnalysisJobs() {
       const [classPayload, jobPayload] = await Promise.all([classResponse.json(), jobResponse.json()]);
       if (!classResponse.ok) throw new Error(classPayload?.error || '读取班级失败');
       if (!jobResponse.ok) throw new Error(jobPayload?.error || '读取试卷批改任务失败');
-      setClasses((classPayload.classes ?? []).filter((item: SchoolClass) => item.id) as SchoolClass[]);
+      setClasses((classPayload.classes ?? []).filter((item: SchoolClass) => item.id && item.isMyClass) as SchoolClass[]);
       setJobs((jobPayload.jobs ?? []) as PaperJob[]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '读取试卷批改任务失败');
