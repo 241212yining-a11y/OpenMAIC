@@ -24,6 +24,9 @@ const loginSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (process.env.EDU_MANAGED_AUTH_ENABLED?.trim().toLowerCase() !== 'true') {
+    return NextResponse.json({ error: '学校账号登录尚未启用，请联系平台管理员。' }, { status: 503 });
+  }
   if (!sameOriginRequest(request)) {
     return NextResponse.json({ error: '请求来源校验失败' }, { status: 403 });
   }
