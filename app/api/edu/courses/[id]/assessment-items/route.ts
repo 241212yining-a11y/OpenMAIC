@@ -83,7 +83,7 @@ export async function GET(request:Request,{params}:Params){
            ORDER BY i.updated_at DESC LIMIT 500`,[school.organization_id,id]);
       const [editions,tags]=await Promise.all([
         getPool().query(
-          `SELECT DISTINCT e.id,e.subject_name AS "subjectName",e.grade_name AS "gradeName",
+          `SELECT DISTINCT e.id,pin.course_version_id AS "courseVersionId",v.version_number AS "versionNumber",e.subject_name AS "subjectName",e.grade_name AS "gradeName",
                   e.edition_name AS "editionName",e.publisher_name AS "publisherName",
                   e.textbook_name AS "textbookName",e.volume_name AS "volumeName",
                   COALESCE((SELECT jsonb_agg(jsonb_build_object('id',n.id,'code',n.node_code,'name',n.name,'type',n.node_type) ORDER BY n.sort_order,n.node_code)
