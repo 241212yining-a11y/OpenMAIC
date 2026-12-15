@@ -38,6 +38,7 @@ async function serveMedia(
   classroomId: string,
   pathSegments: string[],
   responseHeaders: Headers,
+  noStore = false,
 ) {
   const joined = pathSegments.join('/');
   if (joined.includes('..') || pathSegments.some((segment) => segment.includes('\\0'))) {
@@ -102,7 +103,7 @@ async function serveMedia(
       return new NextResponse(toWebStream(stream), {
         status: 206,
         headers: {
-          ...SUCCESS_CACHE_HEADERS,
+          ...(noStore ? ERROR_CACHE_HEADERS : SUCCESS_CACHE_HEADERS),
           'Content-Type': contentType,
           'Content-Length': String(range.end - range.start + 1),
           'Content-Range': `bytes ${range.start}-${range.end}/${stat.size}`,
@@ -115,7 +116,7 @@ async function serveMedia(
     return new NextResponse(toWebStream(createReadStream(realPath)), {
       status: 200,
       headers: {
-        ...SUCCESS_CACHE_HEADERS,
+        ...(noStore ? ERROR_CACHE_HEADERS : SUCCESS_CACHE_HEADERS),
         'Content-Type': contentType,
         'Content-Length': String(stat.size),
         'Accept-Ranges': 'bytes',
@@ -164,6 +165,6 @@ export async function GET(
         { status: 404, headers: { ...ERROR_CACHE_HEADERS, ...Object.fromEntries(responseHeaders) } },
       );
     }
-    return serveMedia(req, classroomId, pathSegments, responseHeaders);
+    return serveMedia(req, classroomId, pathSegments, responseHeaders, eduAccess?.isStudent === true);
   });
 }
