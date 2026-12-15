@@ -192,6 +192,42 @@ export async function POST(request: Request, { params }: Params) {
               reviewStatus,
             ],
           );
+          const learningRecord = await client.query(
+            `SELECT id FROM edu_student_learning_records WHERE organization_id=$1 AND quiz_attempt_id=$2 LIMIT 1`,
+            [access.organizationId,attemptRecordId],
+          );
+          const learningRecordId = learningRecord.rows[0]?.id as string | undefined;
+          if (learningRecordId) {
+            for (const result of results) {
+              const question = objectiveQuestions.find((item) => item.id === result.questionId);
+              if (!question) continue;
+              const mappings = await client.query(
+                `SELECT i.id AS item_id,i.textbook_edition_id,k.knowledge_node_id,k.weight
+                   FROM edu_assessment_items i
+                   JOIN edu_course_versions v ON v.organization_id=i.organization_id AND v.id=i.course_version_id AND v.course_id=i.course_id
+                   JOIN edu_assessment_item_knowledge k ON k.item_id=i.id
+                  WHERE i.organization_id=$1 AND i.course_id=$2 AND i.scene_id=$3 AND i.question_id=$4
+                    AND i.status='teacher_verified' AND k.verification_status='verified'
+                    AND v.outline->>'nativeStageId'=$5`,
+                [access.organizationId,access.courseId,scene.id,result.questionId,stageId],
+              );
+              for (const mapping of mappings.rows) {
+                const weight=Number(mapping.weight);
+                const weightedTotal=(question.points ?? 1)*weight;
+                await client.query(
+                  `INSERT INTO edu_learning_evidence
+                    (organization_id,class_id,course_id,student_membership_id,learning_record_id,assessment_item_id,
+                     textbook_edition_id,knowledge_node_id,evidence_type,earned_score,total_score,is_correct,
+                     evidence_status,source_payload,occurred_at)
+                   VALUES($1,$2,$3,$4,$5,$6,$7,$8,'quiz_response',$9,$10,$11,'teacher_verified',$12::jsonb,now())
+                   ON CONFLICT DO NOTHING`,
+                  [access.organizationId,classId,access.courseId,student.id,learningRecordId,mapping.item_id,
+                   mapping.textbook_edition_id,mapping.knowledge_node_id,result.earned*weight,weightedTotal,result.correct,
+                   JSON.stringify({sceneId:scene.id,questionId:result.questionId,weight,grading:'server_objective'})],
+                );
+              }
+            }
+          }
         }
 
         if (inserted.rowCount === 0) {
