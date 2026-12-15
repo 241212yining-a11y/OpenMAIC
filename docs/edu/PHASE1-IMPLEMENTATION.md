@@ -251,3 +251,13 @@ The repository currently contains the opt-in code and schema, but this session d
 - Job creation returns an internal job ID and a generated vendor session ID. The current slice does not upload images or start vendor processing; those operations require the school's approved private image-storage URL flow and confirmation of the vendor's exact signing/header contract.
 - Important contract limitation: the screenshots currently available show the image-registration fields and parts of the result/event schema, but do not expose the complete authentication/signature specification or all request/response examples. The adapter's HMAC/header construction must be checked against the complete vendor authentication section before enabling production calls. No live vendor request has been made.
 - No migration has been applied to a live database, and no build, typecheck, lint, or automated tests have been run in this environment.
+
+
+## Teacher paper-analysis task center (next slice)
+
+- Extended `GET /api/edu/paper-analysis/jobs` to list recent jobs only within the authenticated teacher's school and classes where that teacher is an active teacher member. Optional `classId` filtering is UUID-validated; responses are private and non-cacheable.
+- Tightened job creation to require both the class/course assignment and an explicit row in `edu_class_course_publications`. A draft, merely assigned, or otherwise unpublished course cannot be used to start a paper-analysis task.
+- Student identity validation now follows the actual trusted identity constraint from migration 004: only `school_sso` and `school_sis` sources are accepted, with issuer, subject, and verification timestamp present. The earlier `school_managed` value was removed because migration 004 does not permit it.
+- Added `components/edu/TeacherPaperAnalysisJobs.tsx` and mounted it on `/edu/teacher`. The teacher workbench can now list jobs, filter by class, and distinguish queued, running, completed-awaiting-review, failed, and cancelled states.
+- This is a task-monitoring view only. Image upload, vendor processing, event ingestion, result detail/normalization, and teacher approval of vendor-suggested scores remain unimplemented. The UI explicitly states that completed vendor analysis is not yet a formal grade.
+- No vendor calls, database migration execution, build, typecheck, lint, or automated tests were performed for this slice.
