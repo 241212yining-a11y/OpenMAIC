@@ -174,6 +174,32 @@ export async function POST(request: Request, { params }: Params) {
           ],
         );
 
+        if (inserted.rowCount === 1) {
+          const attemptRow = await client.query<{ id: string }>(
+            `SELECT id FROM edu_student_quiz_attempts
+              WHERE organization_id=$1 AND student_membership_id=$2
+                AND stage_id=$3 AND scene_id=$4 AND attempt_id=$5`,
+            [access.organizationId, student.id, stageId, scene.id, parsed.data.attemptId],
+          );
+          const attemptRecordId = attemptRow.rows[0]?.id;
+          if (!attemptRecordId) throw new Error('Quiz attempt insert did not return its record');
+          const reviewStatus = shortAnswerQuestions.length > 0 ? 'pending' : 'not_required';
+          await client.query(
+            `INSERT INTO edu_student_learning_records
+               (organization_id,course_id,class_id,student_membership_id,quiz_attempt_id,
+                objective_earned,objective_total,final_earned,final_total,review_status)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+             ON CONFLICT (quiz_attempt_id) DO NOTHING`,
+            [
+              access.organizationId, access.courseId, classId, student.id, attemptRecordId,
+              objectiveEarned, objectiveTotal,
+              shortAnswerQuestions.length > 0 ? null : objectiveEarned,
+              shortAnswerQuestions.length > 0 ? null : objectiveTotal,
+              reviewStatus,
+            ],
+          );
+        }
+
         if (inserted.rowCount === 0) {
           const existing = await client.query<{
             answers: Record<string, string | string[]>;
