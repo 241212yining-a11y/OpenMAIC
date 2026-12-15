@@ -26,6 +26,7 @@ export type EduStageStudentAccess = {
   organizationId: string;
   ownerId: string | null;
   allowed: boolean;
+  isStudent: boolean;
 };
 
 /**
@@ -49,6 +50,7 @@ export async function resolveEduStageStudentAccess(
     `SELECT c.id AS "courseId",
             c.organization_id AS "organizationId",
             owner.upstream_user_id AS "ownerId",
+            (principal_membership.role = 'student') AS "isStudent",
             (
               o.status = 'active'
               AND owner.id IS NOT NULL
@@ -123,6 +125,7 @@ export async function resolveEduStageStudentAccess(
       organizationId: result.rows[0].organizationId,
       ownerId: null,
       allowed: false,
+      isStudent: false,
     };
   }
   return result.rows[0];
