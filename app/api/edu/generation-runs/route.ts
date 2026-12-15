@@ -42,6 +42,7 @@ const requestSchema = z.object({
   subject: z.string().trim().min(1).max(80),
   grade: z.string().trim().min(1).max(80),
   topic: z.string().trim().min(1).max(240),
+  durationMinutes: z.number().int().min(5).max(240),
   studentInteraction: z.string().trim().max(2000).default(''),
   teachingConstraints: z.string().trim().max(3000).default(''),
   courseTitle: z.string().trim().min(1).max(160),
@@ -108,6 +109,10 @@ export async function POST(request: Request) {
     const parsed = requestSchema.safeParse(raw);
     if (!parsed.success) {
       return json({ error: { code: 'INVALID_INPUT', message: '课程设计数据不完整，请检查教师审核后的课程内容' } }, 400);
+    }
+    const plannedMinutes = parsed.data.sections.reduce((sum, section) => sum + section.durationMinutes, 0);
+    if (plannedMinutes !== parsed.data.durationMinutes) {
+      return json({ error: { code: 'INVALID_DURATION', message: '教学环节时长总和必须与教师设定的课时长度一致' } }, 400);
     }
 
     try {
