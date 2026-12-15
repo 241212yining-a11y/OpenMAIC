@@ -12,7 +12,7 @@ import { NextResponse } from 'next/server';
 
 import { isServerPersistenceConfigured } from '@/lib/config/feature-flags';
 import { setStagePublished } from '@/lib/persistence/stage-meta';
-import { getStageAccessDb, resolveStageAccess } from '@/lib/server/stage-access';
+import { getStageAccessDb, isEduPrivateStage, resolveStageAccess } from '@/lib/server/stage-access';
 import { OWNER_ROLES, principalHasRole } from '@/lib/server/identity/types';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 
@@ -44,6 +44,15 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
       if (access.ownerId !== ownerId) {
         return NextResponse.json({ error: 'forbidden' }, { status: 403, headers: responseHeaders });
+      }
+
+      // School courses are private Edu assets. Never allow the generic
+      // OpenMAIC public-publish endpoint to expose them outside their tenant.
+      if (await isEduPrivateStage(stageId)) {
+        return NextResponse.json(
+          { error: 'edu_course_private', message: '学校课程不能发布到 OpenMAIC 公共课程空间' },
+          { status: 403, headers: responseHeaders },
+        );
       }
 
       if (access.isPublic) {
