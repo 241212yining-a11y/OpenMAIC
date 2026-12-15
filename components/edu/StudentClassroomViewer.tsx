@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, LogOut } from 'lucide-react';
 import { SlideCanvas } from '@openmaic/renderer';
 import type { Slide } from '@openmaic/dsl';
+import { useResolvedSlide } from '@/components/slide-renderer/use-resolved-slide';
 
 type StudentScene = {
   id: string;
@@ -21,6 +22,19 @@ type StudentDocument = {
   scenes: StudentScene[];
 };
 
+const EMPTY_STUDENT_SLIDE: Slide = {
+  id: 'edu-empty-slide',
+  viewportSize: 1000,
+  viewportRatio: 16 / 9,
+  theme: {
+    backgroundColor: '#ffffff',
+    themeColors: ['#2563eb'],
+    fontColor: '#111827',
+    fontName: 'Arial',
+  },
+  elements: [],
+};
+
 type StudentClassroomPayload = {
   courseId: string;
   courseTitle: string;
@@ -30,6 +44,7 @@ type StudentClassroomPayload = {
 function SlideScene({ scene }: { scene: StudentScene }) {
   const content = scene.content;
   const canvas = content.type === 'slide' ? content.canvas as Slide : null;
+  const resolvedCanvas = useResolvedSlide(canvas ?? EMPTY_STUDENT_SLIDE);
   if (!canvas) {
     return (
       <div className="flex min-h-[420px] items-center justify-center rounded-xl border border-dashed border-border bg-card px-6 text-center">
@@ -47,7 +62,7 @@ function SlideScene({ scene }: { scene: StudentScene }) {
       className="mx-auto w-full overflow-hidden rounded-xl bg-white shadow-sm"
       style={{ aspectRatio: canvas.viewportRatio || 16 / 9, maxHeight: 'min(72vh, 820px)' }}
     >
-      <SlideCanvas slide={canvas} chrome={false} />
+      <SlideCanvas slide={resolvedCanvas} chrome={false} />
     </div>
   );
 }
