@@ -271,3 +271,15 @@ The repository currently contains the opt-in code and schema, but this session d
 - The form creates a school-private task and displays a notice that image upload and vendor processing are not yet enabled. It does not imply that a paper has been uploaded or graded.
 - The task creation API currently accepts only a teacher role; school administrators can manage school setup but cannot create student-specific analysis jobs through this endpoint.
 - Image upload remains gated on selecting a durable private object-storage path and confirming the vendor's required externally retrievable `image_url` contract. Do not expose student work through public, permanent URLs. No live vendor call, migration execution, build, typecheck, lint, or automated tests were run for this slice.
+
+
+## Private paper image upload and vendor registration
+
+- Added migration 010 with tenant-scoped `edu_paper_analysis_images` records. Each image belongs to one paper-analysis job and stores MIME type, byte size, a private storage key, vendor image ID, and registration timestamp.
+- Added `POST /api/edu/paper-analysis/jobs/[jobId]/images`. It requires same-origin requests, a verified teacher principal, exactly one active teacher membership, and active teacher membership in the target job's class. Only JPEG, PNG, and WebP images up to 10 MiB are accepted; the handler checks file signatures rather than trusting the browser MIME declaration alone.
+- Images are written outside the public web root under `EDU_PAPER_IMAGES_DIR` (default `data/edu-paper-images`) with restrictive directory/file permissions. The storage volume must be persistent and shared by all application instances.
+- Added `GET /api/edu/paper-analysis/images/[imageId]`, which serves an image only when a 15-minute HMAC URL signature is valid. The public origin is explicitly configured through `EDU_PAPER_IMAGE_PUBLIC_BASE_URL`; it is never derived from request Host or forwarded headers. Responses are non-cacheable and use `nosniff`.
+- The upload handler persists image metadata before calling the vendor, because the vendor may fetch `image_url` immediately. It calls the existing server-only `addPaperImage` adapter and requires the vendor to echo `status: ok` and the exact `image_id`. Failed registration removes the temporary file and metadata.
+- The teacher UI now allows sequential page uploads to the selected task and reports successful vendor registration. The UI does not yet start whole-paper SSE analysis, parse result events, or approve grades.
+- New deployment settings: `EDU_PAPER_IMAGE_PUBLIC_BASE_URL`, `EDU_PAPER_IMAGE_SIGNING_SECRET` (minimum 32 characters), and `EDU_PAPER_IMAGES_DIR`. Keep the signing secret server-only. In multi-instance deployments, use shared durable private storage or replace the local filesystem adapter with private object storage before production.
+- Migration 010 has not been executed. No build, typecheck, lint, automated tests, public URL reachability check, or live vendor image fetch was run. Vendor registration behavior remains unverified until tested against the configured vendor environment.
