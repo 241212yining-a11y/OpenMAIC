@@ -283,3 +283,22 @@ The repository currently contains the opt-in code and schema, but this session d
 - The teacher UI now allows sequential page uploads to the selected task and reports successful vendor registration. The UI does not yet start whole-paper SSE analysis, parse result events, or approve grades.
 - New deployment settings: `EDU_PAPER_IMAGE_PUBLIC_BASE_URL`, `EDU_PAPER_IMAGE_SIGNING_SECRET` (minimum 32 characters), and `EDU_PAPER_IMAGES_DIR`. Keep the signing secret server-only. In multi-instance deployments, use shared durable private storage or replace the local filesystem adapter with private object storage before production.
 - Migration 010 has not been executed. No build, typecheck, lint, automated tests, public URL reachability check, or live vendor image fetch was run. Vendor registration behavior remains unverified until tested against the configured vendor environment.
+
+
+## Textbook-aligned knowledge graph and unified assessment taxonomy
+
+Product requirement: learning analytics must be organized by the actual Chinese curriculum/textbook edition and its knowledge graph, not by free-form AI keywords or isolated question labels. Question type, knowledge point, ability, difficulty, cognitive level, error type, teaching activity, and assessment method use one canonical tag dictionary.
+
+- Added migration 011:
+  - `edu_curriculum_standards` and `edu_textbook_editions` identify curriculum standard, subject, grade, edition, publisher, textbook and volume.
+  - `edu_knowledge_nodes` stores edition-specific unit/chapter/section/knowledge-point/skill/competency nodes, parent-child structure and learning objectives.
+  - `edu_knowledge_node_relations` supports prerequisite, related, extends and contains graph edges.
+  - `edu_taxonomy_tags` is the canonical tag dictionary shared by questions and learning analytics.
+  - `edu_assessment_items`, `edu_assessment_item_knowledge`, and `edu_assessment_item_tags` normalize question metadata and mappings to knowledge nodes and tags.
+  - `edu_learning_evidence` records item-level evidence against a specific textbook edition and knowledge node.
+  - `edu_course_version_textbook_editions` pins course versions to textbook editions for reproducible analytics.
+- Added `GET /api/edu/classes/learning-analytics/knowledge?classId=...&textbookEditionId=...`. It verifies the current teacher/admin school identity and class access, then returns the edition-specific knowledge tree with verified evidence count, answer count, correct rate and student coverage. Provisional AI/vendor evidence is reported separately and excluded from official correct-rate calculations.
+- A node with no verified answer evidence returns a null correct rate. Student coverage is not presented as whole-class mastery. This avoids turning missing data into a false mastery estimate.
+- Important: migration 011 creates the schema only. It does not fabricate textbook content, curriculum codes, chapter names, or knowledge-point records. Real textbook editions and graph nodes must be imported from authorized/licensed structured datasets and reviewed before activation.
+- Existing quiz attempts and vendor paper-analysis payloads are not yet mapped automatically to assessment items/knowledge nodes. This requires a controlled question-tagging workflow and teacher verification; until then the new knowledge analytics endpoint may return an empty graph/evidence set.
+- No migration execution, data import, build, typecheck, lint, automated test, or live school-data verification was run.
