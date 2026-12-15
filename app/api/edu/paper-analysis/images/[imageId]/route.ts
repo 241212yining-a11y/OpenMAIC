@@ -35,9 +35,12 @@ export async function GET(request: Request, context: { params: Promise<{ imageId
       `SELECT storage_key,mime_type FROM edu_paper_analysis_images WHERE id=$1`, [imageId]);
     if (result.rowCount !== 1) return new Response('Not found', { status: 404 });
     const key = result.rows[0].storage_key;
-    if (!new RegExp('^[0-9a-f-]{36}/' + imageId + '\\\\.(jpg|png|webp)$','i').test(key)) {
-      return new Response('Not found', { status: 404 });
-    }
+    const keyParts = key.split('/');
+    const validKey = keyParts.length === 2
+      && /^[0-9a-f-]{36}$/i.test(keyParts[0])
+      && keyParts[1].startsWith(imageId + '.')
+      && ['.jpg', '.png', '.webp'].some((extension) => keyParts[1].endsWith(extension));
+    if (!validKey) return new Response('Not found', { status: 404 });
     const root = path.resolve(process.env.EDU_PAPER_IMAGES_DIR?.trim() || path.join(process.cwd(),'data','edu-paper-images'));
     const filePath = path.resolve(root,key);
     if (!filePath.startsWith(root + path.sep)) return new Response('Not found', { status: 404 });
