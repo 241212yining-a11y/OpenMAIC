@@ -146,6 +146,7 @@ export async function POST(request: Request, { params }: Params) {
             );
             for(const mapping of mappings.rows){
               const weight=Number(mapping.weight);
+              if(result.total*weight<=0) continue;
               await client.query(
                 `INSERT INTO edu_learning_evidence
                   (organization_id,class_id,course_id,student_membership_id,learning_record_id,assessment_item_id,
