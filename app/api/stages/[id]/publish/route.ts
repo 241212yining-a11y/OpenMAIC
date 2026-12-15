@@ -53,7 +53,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         query<TRow extends Record<string, unknown>>(
           sql: string,
           params?: unknown[],
-        ): Promise<{ rows: TRow[] }>; 
+        ): Promise<{ rows: TRow[] }>;
         release(): void;
       };
       const pool = await getStageAccessDb() as unknown as { connect(): Promise<PrivacyClient> };
