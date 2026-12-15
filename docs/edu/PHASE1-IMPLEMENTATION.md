@@ -140,3 +140,12 @@ The education SQL migration must be applied before enabling this endpoint. The e
 - The existing upstream identity architecture requires a deployment-provided host authentication method (`lib/server/identity/host/README.md`). Account provisioning must be integrated with a selected trusted authentication provider; do not create a parallel password/login flow or accept student IDs from the browser as proof of identity.
 - Before student runtime is implemented, audit and guard every native classroom read, scene/manifest/media route, export and public-share path. Edu stages remain private tenant assets and must never be published to the public OpenMAIC course library.
 - This commit records the product/security contract only. No account provisioning API, login provider, module runtime or classroom publication endpoint is enabled by this document.
+
+
+### Managed account password policy (confirmed)
+
+- The default account lifecycle is administrator-provisioned username plus an initial temporary password, with mandatory password change at first login. If a school's trusted authentication provider requires an invitation/reset challenge instead, use the provider-managed equivalent.
+- School administrators have password-reset authority only within their own tenant. Platform-level cross-school resets require an explicitly authorized platform-operator workflow.
+- Reset never reveals the current password. It issues a one-time temporary credential or provider-managed reset challenge, requires password change at next login, and revokes existing sessions/refresh tokens where supported.
+- Every reset is audited with actor, target account, tenant, timestamp and outcome; plaintext passwords, reset tokens and credential hashes must never enter audit logs.
+- This is a confirmed product/security requirement, not an implemented account feature. The host authentication provider and server-side provisioning adapter must be selected and integrated before account creation or password reset can be enabled.
