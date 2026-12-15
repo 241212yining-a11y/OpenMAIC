@@ -23,8 +23,12 @@ describe('school-managed account primitives', () => {
     process.env.EDU_AUTH_PEPPER = 'test-only-pepper-with-more-than-32-characters';
     const credentials = await hashManagedPassword('a-strong-test-password');
     expect(credentials.salt).not.toBe(credentials.hash);
-    await expect(verifyManagedPassword('a-strong-test-password', credentials.salt, credentials.hash)).resolves.toBe(true);
-    await expect(verifyManagedPassword('a-different-password', credentials.salt, credentials.hash)).resolves.toBe(false);
+    await expect(
+      verifyManagedPassword('a-strong-test-password', credentials.salt, credentials.hash),
+    ).resolves.toBe(true);
+    await expect(
+      verifyManagedPassword('a-different-password', credentials.salt, credentials.hash),
+    ).resolves.toBe(false);
   });
 
   it('refuses to hash when the server-only pepper is missing or too short', async () => {
