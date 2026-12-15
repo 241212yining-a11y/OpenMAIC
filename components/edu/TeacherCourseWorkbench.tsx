@@ -130,20 +130,34 @@ export function TeacherCourseWorkbench() {
 
         if (!outlineConfirmed && run.state === 'awaiting_outline_confirmation' && run.outline) {
           setNativeStatus('正在由原生课程引擎接收教师审核版教学大纲…');
-          const nativeOutlines = outline.sections.map((section, index) => ({
-            id: `edu-${runId}-${index + 1}`,
-            type: 'slide',
-            title: section.title,
-            description: `教师教学环节：${section.title}。教师活动：${section.teacherActions.join('；')}。学生活动：${section.studentActivities.join('；')}。学习评价：${section.assessment}`,
-            keyPoints: [
-              ...section.teacherActions.map((item) => `教师：${item}`),
-              ...section.studentActivities.map((item) => `学生：${item}`),
-              `学习评价：${section.assessment}`,
-            ].slice(0, 12),
-            teachingObjective: outline.learningObjectives.join('；'),
-            estimatedDuration: section.durationMinutes * 60,
-            order: index + 1,
-          }));
+          const nativeOutlines = outline.sections.map((section, index) => {
+            const quizSection = /练习|测验|检测|小测|作答|评价|反馈/.test(
+              `${section.title} ${section.assessment} ${section.studentActivities.join(' ')}`,
+            );
+            return {
+              id: `edu-${runId}-${index + 1}`,
+              type: quizSection ? 'quiz' : 'slide',
+              title: section.title,
+              description: `教师教学环节：${section.title}。教师活动：${section.teacherActions.join('；')}。学生活动：${section.studentActivities.join('；')}。学习评价：${section.assessment}`,
+              keyPoints: [
+                ...section.teacherActions.map((item) => `教师：${item}`),
+                ...section.studentActivities.map((item) => `学生：${item}`),
+                `学习评价：${section.assessment}`,
+              ].slice(0, 12),
+              teachingObjective: outline.learningObjectives.join('；'),
+              estimatedDuration: section.durationMinutes * 60,
+              ...(quizSection
+                ? {
+                    quizConfig: {
+                      questionCount: 3,
+                      difficulty: 'medium',
+                      questionTypes: ['single', 'multiple', 'text'],
+                    },
+                  }
+                : {}),
+              order: index + 1,
+            };
+          });
           const confirmResponse = await fetch(`/api/generation-runs/${encodeURIComponent(runId)}/confirm-outline`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
