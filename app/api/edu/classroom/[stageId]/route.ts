@@ -1,0 +1,60 @@
+import 'server-only';
+
+import type { NextRequest } from 'next/server';
+import { isServerPersistenceConfigured } from '@/lib/config/feature-flags';
+import { getOwnerScopedDocumentStore } from '@/lib/server/agent-runtime/owner-scoped-documents';
+import { ownerNotFound, ownerJson } from '@/lib/server/agent-runtime/route-response';
+import { withRequestOwner } from '@/lib/server/identity/with-owner';
+import { resolveEduStageStudentAccess } from '@/lib/server/edu/classroom-access';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+type Params = { params: Promise<{ stageId: string }> };
+
+/**
+ * Student-facing read adapter for Edu classrooms.
+ *
+ * Never pass a student principal to the native owner-scoped store: native
+ * ownership belongs to the teacher who created the stage. Instead, resolve
+ * the teacher owner from the private Edu course link after validating the
+ * student's trusted identity, active class membership and explicit
+ * per-class publication. The stage id is not an access token.
+ */
+export async function GET(request: NextRequest, { params }: Params) {
+  if (!isServerPersistenceConfigured()) {
+    return new Response('Not found', { status: 404 });
+  }
+
+  return withRequestOwner(request, async (principal, responseHeaders) => {
+    const { stageId } = await params;
+    if (!/^stage-[A-Za-z0-9_-]{4,80}$/.test(stageId)) {
+      return ownerNotFound(responseHeaders);
+    }
+
+    try {
+      const access = await resolveEduStageStudentAccess(principal, stageId);
+      if (!access?.allowed || !access.ownerId) {
+        return ownerNotFound(responseHeaders);
+      }
+
+      const store = await getOwnerScopedDocumentStore(access.ownerId);
+      const document = await store.loadDocument(stageId);
+      if (!document) return ownerNotFound(responseHeaders);
+
+      const response = ownerJson(
+        { courseId: access.courseId, document },
+        200,
+        responseHeaders,
+      );
+      response.headers.set('Cache-Control', 'private, no-store');
+      return response;
+    } catch (error) {
+      console.error('[edu] student classroom adapter failed', {
+        stageId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return ownerNotFound(responseHeaders);
+    }
+  });
+}
