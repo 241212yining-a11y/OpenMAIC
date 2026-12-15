@@ -244,6 +244,7 @@ async function withEduAssetReadGate(
   }
 
   async function mayRead(ref: string): Promise<boolean> {
+    let stageIds: string[];
     try {
       const references = await queryable.query<{ stage_id: string }>(
         [
@@ -256,22 +257,23 @@ async function withEduAssetReadGate(
         ].join('\n'),
         [ref],
       );
-      if (references.rows.length === 0) return true;
-
-      for (const reference of references.rows) {
-        const access = await resolveEduStageStudentAccess(principal, reference.stage_id);
-        if (access?.allowed && access.ownerId) return true;
-      }
-      return false;
+      stageIds = references.rows.map((reference) => reference.stage_id);
     } catch (error) {
       // Migrations 001/002 add the Edu course link. Before those tables exist
       // there can be no Edu-linked native stage; preserve legacy OpenMAIC
-      // asset behavior. Once a link is discoverable, all publication checks
-      // below must succeed or the read is refused.
+      // asset behavior. Errors from the publication resolver below are not
+      // caught here and therefore fail closed.
       const code = (error as { code?: unknown })?.code;
       if (code === '42P01' || code === '42703') return true;
       throw error;
     }
+    if (stageIds.length === 0) return true;
+
+    for (const stageId of stageIds) {
+      const access = await resolveEduStageStudentAccess(principal, stageId);
+      if (access?.allowed && access.ownerId) return true;
+    }
+    return false;
   }
 
   const gated: AssetStore = {
