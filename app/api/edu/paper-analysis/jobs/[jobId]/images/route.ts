@@ -88,6 +88,12 @@ export async function POST(request: Request, context: { params: Promise<{ jobId:
       await mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 });
       await writeFile(filePath, bytes, { flag: 'wx', mode: 0o600 });
       const imageUrl = signedImageUrl(imageId);
+      // Persist metadata before registration: the vendor may fetch image_url immediately.
+      await pool.query(
+        `INSERT INTO edu_paper_analysis_images
+          (id,organization_id,job_id,storage_key,original_name,mime_type,byte_size,vendor_image_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [imageId,teacher.organization_id,jobId,storageKey,safeName(file.name),mimeType,bytes.length,imageId]);
       const vendor = await addPaperImage({
         sessionId: job.rows[0].session_id,
         imageId,
@@ -102,10 +108,9 @@ export async function POST(request: Request, context: { params: Promise<{ jobId:
         throw new Error('Precise Learning did not confirm image registration');
       }
       await pool.query(
-        `INSERT INTO edu_paper_analysis_images
-          (id,organization_id,job_id,storage_key,original_name,mime_type,byte_size,vendor_image_id,vendor_registered_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now())`,
-        [imageId,teacher.organization_id,jobId,storageKey,safeName(file.name),mimeType,bytes.length,imageId]);
+        `UPDATE edu_paper_analysis_images SET vendor_registered_at=now()
+          WHERE id=$1 AND organization_id=$2`,
+        [imageId,teacher.organization_id]);
       await pool.query(
         `UPDATE edu_paper_analysis_jobs SET status='uploading',updated_at=now() WHERE id=$1 AND organization_id=$2`,
         [jobId,teacher.organization_id]);
@@ -113,6 +118,7 @@ export async function POST(request: Request, context: { params: Promise<{ jobId:
       response.headers.set('Cache-Control','private, no-store');
       return response;
     } catch (error) {
+      await pool.query('DELETE FROM edu_paper_analysis_images WHERE id=$1 AND organization_id=$2', [imageId,teacher.organization_id]).catch(() => undefined);
       await unlink(filePath).catch(() => undefined);
       console.error('[edu] paper image upload/register failed',error);
       return ownerApiError('PAPER_IMAGE_REGISTER_FAILED',502,'图片上传或精准学登记失败，请检查服务配置及接口响应',headers);
