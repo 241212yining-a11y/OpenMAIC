@@ -65,7 +65,7 @@ export async function GET(request: Request, { params }: Params) {
                    a.submitted_at DESC
           LIMIT 300`,
         [school.organization_id,classId,school.role,school.id]);
-      const documentCache = new Map<string, { scenes: Array<{ id: string; type: string; content: { type: string; questions: Array<{ id: string; question: string; type: string; points?: number }> } }> } | null>();
+      const documentCache = new Map<string, unknown>();
       const attempts: Array<Record<string, unknown>> = [];
       for (const raw of result.rows as Array<Record<string, unknown> & { ownerId: string; stageId: string; sceneId: string }>) {
         let document = documentCache.get(raw.stageId);
@@ -74,7 +74,8 @@ export async function GET(request: Request, { params }: Params) {
           document = loaded as typeof document;
           documentCache.set(raw.stageId, document);
         }
-        const scene = document?.scenes.find((item) => item.id === raw.sceneId && item.type === 'quiz' && item.content.type === 'quiz');
+        const typedDocument = document as { scenes: Array<{ id: string; type: string; content: { type: string; questions: Array<{ id: string; question: string; type: string; points?: number }> } }> } | null | undefined;
+        const scene = typedDocument?.scenes.find((item) => item.id === raw.sceneId && item.type === 'quiz' && item.content.type === 'quiz');
         const questions = scene ? scene.content.questions.map((question) => ({
           id: question.id, question: question.question, type: question.type, points: question.points ?? 1,
         })) : [];
