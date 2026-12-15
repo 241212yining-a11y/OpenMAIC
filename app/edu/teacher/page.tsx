@@ -4,6 +4,7 @@ import { SchoolCourseLibrary } from '@/components/edu/SchoolCourseLibrary';
 import { ClassManagement } from '@/components/edu/ClassManagement';
 import { TeacherQuizReviewCenter } from '@/components/edu/TeacherQuizReviewCenter';
 import { ClassLearningAnalytics } from '@/components/edu/ClassLearningAnalytics';
+import { TeacherPaperAnalysisJobs } from '@/components/edu/TeacherPaperAnalysisJobs';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,7 @@ export default function TeacherWorkbenchPage() {
         <SchoolCourseLibrary />
         <ClassManagement />
         <TeacherQuizReviewCenter />
+        <TeacherPaperAnalysisJobs />
         <ClassLearningAnalytics />
       </div>
     </main>
