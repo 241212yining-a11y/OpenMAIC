@@ -20,7 +20,14 @@ export async function POST(request: Request, { params }: Params) {
   if (!sameOriginRequest(request)) return NextResponse.json({ error: '请求来源校验失败' }, { status: 403 });
   return withRequestOwner(request, async (principal, responseHeaders) => {
     const admin = await resolveSchoolAdmin(principal);
-    if (!admin) return ownerApiError('SCHOOL_ADMIN_REQUIRED', 403, '仅学校管理员可以重置本校账号密码', responseHeaders);
+    if (!admin) {
+      return ownerApiError(
+        'SCHOOL_ADMIN_REQUIRED',
+        403,
+        '仅学校管理员可以重置本校账号密码',
+        responseHeaders,
+      );
+    }
     const { id: targetMembershipId } = await params;
     const temporaryPassword = generateTemporaryPassword();
     const credentials = await hashManagedPassword(temporaryPassword);
@@ -59,7 +66,12 @@ export async function POST(request: Request, { params }: Params) {
         `INSERT INTO edu_account_audit_events
            (organization_id, actor_membership_id, target_membership_id, event_type, outcome, metadata)
          VALUES ($1, $2, $3, 'password.reset', 'success', $4::jsonb)`,
-        [admin.organization_id, admin.id, targetMembershipId, JSON.stringify({ username: account.username, sessionsRevoked: true })],
+        [
+          admin.organization_id,
+          admin.id,
+          targetMembershipId,
+          JSON.stringify({ username: account.username, sessionsRevoked: true }),
+        ],
       );
       await client.query('COMMIT');
       const response = NextResponse.json(
