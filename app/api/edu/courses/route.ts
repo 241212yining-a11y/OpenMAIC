@@ -132,6 +132,12 @@ export async function POST(request: Request) {
       const client = await getPool().connect();
       try {
         await client.query('BEGIN');
+        // Match the native publish endpoint's transaction lock so registration
+        // and generic publication cannot race each other.
+        await client.query(
+          `SELECT pg_advisory_xact_lock(hashtext('edu-stage-privacy'), hashtext($1))`,
+          [parsed.data.stageId],
+        );
         const inserted = await client.query(
           `INSERT INTO edu_courses
              (organization_id, owner_membership_id, native_stage_id, title, subject, grade_label, duration_minutes, status)
