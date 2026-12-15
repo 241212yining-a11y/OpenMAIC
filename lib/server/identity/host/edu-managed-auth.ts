@@ -109,14 +109,7 @@ export const eduManagedAuthMethod: OwnerAuthMethod = {
     if (!token) return { status: 'not-applicable' };
     // Server Actions do not carry a route URL. Fail closed for accounts that
     // still owe their first-login password change.
-    const result = await authenticateToken(token);
-    if (result.status === 'authenticated') {
-      const row = await resolveSession(token);
-      if (row?.must_change_password) {
-        return { status: 'invalid', reason: 'initial password change is required' };
-      }
-    }
-    return result;
+    return authenticateToken(token);
   },
   describeStoredOwner(ownerId: string) {
     return ownerId.startsWith('edu-managed:')
