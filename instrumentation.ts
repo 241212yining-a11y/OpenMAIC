@@ -42,6 +42,19 @@ export async function register(): Promise<void> {
     throw error;
   }
 
+  // Optional first-party school-managed credentials. This adapter participates
+  // in the existing OpenMAIC owner identity seam; it is not a second identity
+  // resolver. Keep it disabled until migration 005 and EDU_AUTH_PEPPER are set.
+  const managedAuthFlag = process.env.EDU_MANAGED_AUTH_ENABLED?.trim().toLowerCase();
+  if (managedAuthFlag && !['true', 'false'].includes(managedAuthFlag)) {
+    throw new Error('EDU_MANAGED_AUTH_ENABLED must be true or false');
+  }
+  if (managedAuthFlag === 'true') {
+    const { configureOwnerAuthentication } = await import('@/lib/server/identity');
+    const { eduManagedAuthMethod } = await import('@/lib/server/identity/host/edu-managed-auth');
+    configureOwnerAuthentication({ methods: [eduManagedAuthMethod], anonymousFallback: true });
+  }
+
   // Warn-only checks on the configuration that passed validation: single-user
   // mode without ACCESS_CODE serves one library to whoever can reach the
   // server. Its warning names ACCESS_CODE itself, so the generic unset-code
