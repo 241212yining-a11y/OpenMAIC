@@ -42,19 +42,6 @@ export async function register(): Promise<void> {
     throw error;
   }
 
-  // Optional first-party school-managed credentials. This adapter participates
-  // in the existing OpenMAIC owner identity seam; it is not a second identity
-  // resolver. Keep it disabled until migration 005 and EDU_AUTH_PEPPER are set.
-  const managedAuthFlag = process.env.EDU_MANAGED_AUTH_ENABLED?.trim().toLowerCase();
-  if (managedAuthFlag && !['true', 'false'].includes(managedAuthFlag)) {
-    throw new Error('EDU_MANAGED_AUTH_ENABLED must be true or false');
-  }
-  if (managedAuthFlag === 'true') {
-    const { configureOwnerAuthentication } = await import('@/lib/server/identity');
-    const { eduManagedAuthMethod } = await import('@/lib/server/identity/host/edu-managed-auth');
-    configureOwnerAuthentication({ methods: [eduManagedAuthMethod], anonymousFallback: true });
-  }
-
   // Warn-only checks on the configuration that passed validation: single-user
   // mode without ACCESS_CODE serves one library to whoever can reach the
   // server. Its warning names ACCESS_CODE itself, so the generic unset-code
@@ -365,6 +352,22 @@ export async function register(): Promise<void> {
  * checks) are not here and never stop the process.
  */
 async function validateBootConfiguration(): Promise<void> {
+  // Register the school-managed credential adapter before owner identity
+  // validation. It uses the existing OpenMAIC identity seam and remains opt-in.
+  const managedAuthFlag = process.env.EDU_MANAGED_AUTH_ENABLED?.trim().toLowerCase();
+  if (managedAuthFlag && !['true', 'false'].includes(managedAuthFlag)) {
+    throw new Error('EDU_MANAGED_AUTH_ENABLED must be true or false');
+  }
+  if (managedAuthFlag === 'true') {
+    const pepper = process.env.EDU_AUTH_PEPPER?.trim();
+    if (!pepper || pepper.length < 32) {
+      throw new Error('EDU_AUTH_PEPPER must be configured with at least 32 characters');
+    }
+    const { configureOwnerAuthentication } = await import('@/lib/server/identity');
+    const { eduManagedAuthMethod } = await import('@/lib/server/identity/host/edu-managed-auth');
+    configureOwnerAuthentication({ methods: [eduManagedAuthMethod], anonymousFallback: true });
+  }
+
   // Each check runs through runConfigurationCheck, so only what the check
   // itself throws is reported as a refused configuration; a module that fails
   // to load is reported as a startup failure, with its stack.
