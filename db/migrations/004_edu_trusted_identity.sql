@@ -29,7 +29,9 @@ BEGIN
       CHECK (
         identity_source = 'unverified'
         OR (
-          length(trim(identity_issuer)) > 0
+          identity_issuer IS NOT NULL
+          AND length(trim(identity_issuer)) > 0
+          AND identity_subject IS NOT NULL
           AND length(trim(identity_subject)) > 0
           AND identity_verified_at IS NOT NULL
         )
