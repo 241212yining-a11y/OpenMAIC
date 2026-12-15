@@ -27,7 +27,14 @@ const schema = z.object({
 export async function GET(request: Request) {
   return withRequestOwner(request, async (principal, responseHeaders) => {
     const admin = await resolveSchoolAdmin(principal);
-    if (!admin) return ownerApiError('SCHOOL_ADMIN_REQUIRED', 403, '仅学校管理员可以管理本校账号', responseHeaders);
+    if (!admin) {
+      return ownerApiError(
+        'SCHOOL_ADMIN_REQUIRED',
+        403,
+        '仅学校管理员可以管理本校账号',
+        responseHeaders,
+      );
+    }
     try {
       const result = await getEduPool().query(
         `SELECT m.id AS "membershipId", m.display_name AS "displayName",
@@ -43,7 +50,10 @@ export async function GET(request: Request) {
         [admin.organization_id],
       );
       return withOwnerResponseHeaders(
-        NextResponse.json({ accounts: result.rows }, { status: 200, headers: { 'Cache-Control': 'no-store' } }),
+        NextResponse.json(
+          { accounts: result.rows },
+          { status: 200, headers: { 'Cache-Control': 'no-store' } },
+        ),
         responseHeaders,
       );
     } catch (error) {
@@ -62,7 +72,14 @@ export async function POST(request: Request) {
 
   return withRequestOwner(request, async (principal, responseHeaders) => {
     const admin = await resolveSchoolAdmin(principal);
-    if (!admin) return ownerApiError('SCHOOL_ADMIN_REQUIRED', 403, '仅学校管理员可以创建本校教师或学生账号', responseHeaders);
+    if (!admin) {
+      return ownerApiError(
+        'SCHOOL_ADMIN_REQUIRED',
+        403,
+        '仅学校管理员可以创建本校教师或学生账号',
+        responseHeaders,
+      );
+    }
     const membershipId = newOpaqueId();
     const accountId = newOpaqueId();
     const username = parsed.data.username.trim();
@@ -79,26 +96,53 @@ export async function POST(request: Request) {
            (id, organization_id, upstream_user_id, display_name, role, status,
             identity_source, identity_issuer, identity_subject, identity_verified_at, identity_synced_at)
          VALUES ($1, $2, $3, $4, $5, 'active', 'school_managed', $6, $7, now(), now())`,
-        [membershipId, admin.organization_id, upstreamUserId, parsed.data.displayName.trim(), parsed.data.role, issuer, accountId],
+        [
+          membershipId,
+          admin.organization_id,
+          upstreamUserId,
+          parsed.data.displayName.trim(),
+          parsed.data.role,
+          issuer,
+          accountId,
+        ],
       );
       await client.query(
         `INSERT INTO edu_auth_accounts
            (id, organization_id, membership_id, username, username_normalized,
             password_salt, password_hash, must_change_password, status, created_by_membership_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, true, 'active', $8)`,
-        [accountId, admin.organization_id, membershipId, username, usernameNormalized, credentials.salt, credentials.hash, admin.id],
+        [
+          accountId,
+          admin.organization_id,
+          membershipId,
+          username,
+          usernameNormalized,
+          credentials.salt,
+          credentials.hash,
+          admin.id,
+        ],
       );
       await client.query(
         `INSERT INTO edu_account_audit_events
            (organization_id, actor_membership_id, target_membership_id, event_type, outcome, metadata)
          VALUES ($1, $2, $3, 'account.created', 'success', $4::jsonb)`,
-        [admin.organization_id, admin.id, membershipId, JSON.stringify({ username, role: parsed.data.role })],
+        [
+          admin.organization_id,
+          admin.id,
+          membershipId,
+          JSON.stringify({ username, role: parsed.data.role }),
+        ],
       );
       await client.query('COMMIT');
       const response = NextResponse.json(
         {
           success: true,
-          account: { membershipId, username, displayName: parsed.data.displayName.trim(), role: parsed.data.role },
+          account: {
+            membershipId,
+            username,
+            displayName: parsed.data.displayName.trim(),
+            role: parsed.data.role,
+          },
           temporaryPassword,
           mustChangePassword: true,
           notice: '临时密码仅显示本次，请通过学校认可的安全渠道交付给用户。',
@@ -113,7 +157,12 @@ export async function POST(request: Request) {
         return ownerApiError('USERNAME_ALREADY_EXISTS', 409, '本校用户名已存在', responseHeaders);
       }
       console.error('[edu] managed account provisioning failed', error);
-      return ownerApiError('EDU_ACCOUNT_CREATE_FAILED', 503, '账号创建失败，请检查数据库迁移和账号服务配置', responseHeaders);
+      return ownerApiError(
+        'EDU_ACCOUNT_CREATE_FAILED',
+        503,
+        '账号创建失败，请检查数据库迁移和账号服务配置',
+        responseHeaders,
+      );
     } finally {
       client.release();
     }
