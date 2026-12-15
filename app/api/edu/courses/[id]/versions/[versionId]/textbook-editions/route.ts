@@ -32,6 +32,40 @@ async function schoolFor(principal:OwnerPrincipal):Promise<School|null>{
 const schema=z.object({textbookEditionId:z.string().uuid(),isPrimary:z.boolean().default(true)}).strict();
 type Params={params:Promise<{id:string;versionId:string}>};
 
+
+export async function GET(request:Request,{params}:Params){
+  const {id,versionId}=await params;
+  if(!/^[0-9a-f-]{36}$/i.test(id)||! /^[0-9a-f-]{36}$/i.test(versionId)) return ownerNotFound(new Headers());
+  return withRequestOwner(request,async(principal,headers)=>{
+    try{
+      const school=await schoolFor(principal);
+      if(!school) return ownerApiError('TEACHER_ACCESS_REQUIRED',403,'需要已验证的学校教师身份',headers);
+      const access=await getPool().query(
+        `SELECT 1 FROM edu_courses c JOIN edu_course_versions v
+           ON v.organization_id=c.organization_id AND v.course_id=c.id
+          WHERE c.organization_id=$1 AND c.id=$2 AND v.id=$3
+            AND ($4::text='school_admin' OR c.owner_membership_id=$5)`,
+        [school.organization_id,id,versionId,school.role,school.id]);
+      if(!access.rows[0]) return ownerNotFound(headers);
+      const rows=await getPool().query(
+        `SELECT p.textbook_edition_id AS "textbookEditionId",p.is_primary AS "isPrimary",
+                e.subject_name AS "subjectName",e.grade_name AS "gradeName",e.edition_name AS "editionName",
+                e.publisher_name AS "publisherName",e.textbook_name AS "textbookName",e.volume_name AS "volumeName"
+           FROM edu_course_version_textbook_editions p
+           JOIN edu_textbook_editions e ON e.id=p.textbook_edition_id
+          WHERE p.organization_id=$1 AND p.course_version_id=$2
+          ORDER BY p.is_primary DESC,e.subject_name,e.grade_name,e.edition_name`,
+        [school.organization_id,versionId]);
+      const response=withOwnerResponseHeaders(apiSuccess({bindings:rows.rows}),headers);
+      response.headers.set('Cache-Control','private, no-store');
+      return response;
+    }catch(error){
+      console.error('[edu] course textbook bindings read failed',error);
+      return ownerApiError('COURSE_TEXTBOOK_BINDINGS_UNAVAILABLE',503,'无法读取课程教材绑定，请确认迁移 011、015 已执行',headers);
+    }
+  });
+}
+
 export async function POST(request:Request,{params}:Params){
   const {id,versionId}=await params;
   if(!/^[0-9a-f-]{36}$/i.test(id)||! /^[0-9a-f-]{36}$/i.test(versionId)) return ownerNotFound(new Headers());
