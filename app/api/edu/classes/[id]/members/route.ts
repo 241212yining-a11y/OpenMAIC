@@ -6,6 +6,7 @@ import { apiSuccess } from '@/lib/server/api-response';
 import { ownerApiError, ownerNotFound, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
+import { MAX_COMMAND_BODY_BYTES, readJsonBody } from '@/lib/server/generation/run/input';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -107,13 +108,9 @@ export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
   return withRequestOwner(request, async (principal, responseHeaders) => {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return ownerNotFound(responseHeaders);
-    let raw: unknown;
-    try {
-      raw = await request.json();
-    } catch {
-      return ownerApiError('INVALID_JSON', 400, '请求内容不是有效 JSON', responseHeaders);
-    }
-    const parsed = memberSchema.safeParse(raw);
+    const body = await readJsonBody(request, MAX_COMMAND_BODY_BYTES);
+    if (!body.ok) return ownerApiError('INVALID_REQUEST', body.status, body.message, responseHeaders);
+    const parsed = memberSchema.safeParse(body.value);
     if (!parsed.success) return ownerApiError('INVALID_INPUT', 400, '班级成员信息无效', responseHeaders);
 
     try {
@@ -156,13 +153,9 @@ export async function DELETE(request: Request, { params }: Params) {
   const { id } = await params;
   return withRequestOwner(request, async (principal, responseHeaders) => {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return ownerNotFound(responseHeaders);
-    let raw: unknown;
-    try {
-      raw = await request.json();
-    } catch {
-      return ownerApiError('INVALID_JSON', 400, '请求内容不是有效 JSON', responseHeaders);
-    }
-    const parsed = z.object({ membershipId: z.string().uuid() }).safeParse(raw);
+    const body = await readJsonBody(request, MAX_COMMAND_BODY_BYTES);
+    if (!body.ok) return ownerApiError('INVALID_REQUEST', body.status, body.message, responseHeaders);
+    const parsed = z.object({ membershipId: z.string().uuid() }).safeParse(body.value);
     if (!parsed.success) return ownerApiError('INVALID_INPUT', 400, '成员编号无效', responseHeaders);
     try {
       const school = await resolveTeacher(principal);
