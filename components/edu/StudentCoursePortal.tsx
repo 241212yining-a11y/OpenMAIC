@@ -54,8 +54,7 @@ export function StudentCoursePortal() {
       ]);
       const identityPayload = await readJson(identityResponse);
       const coursesPayload = await readJson(coursesResponse);
-      if (identityResponse.status === 401 || identityResponse.status === 403 ||
-          coursesResponse.status === 401 || coursesResponse.status === 403) {
+      if (identityResponse.status === 401 || coursesResponse.status === 401) {
         window.location.assign('/edu/login');
         return;
       }
