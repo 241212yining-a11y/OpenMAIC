@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { TeacherCourseWorkbench } from '@/components/edu/TeacherCourseWorkbench';
+import { SchoolCourseLibrary } from '@/components/edu/SchoolCourseLibrary';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,7 @@ export default function TeacherWorkbenchPage() {
           </p>
         </div>
         <TeacherCourseWorkbench />
+        <SchoolCourseLibrary />
       </div>
     </main>
   );
