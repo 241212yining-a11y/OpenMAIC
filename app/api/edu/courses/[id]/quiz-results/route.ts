@@ -125,13 +125,15 @@ export async function GET(request: Request, { params }: Params) {
 
       const url = new URL(request.url);
       const requestedClassId = url.searchParams.get('classId');
-      const classId = requestedClassId && /^[0-9a-f-]{36}$/i.test(requestedClassId)
-        ? requestedClassId
-        : null;
+      if (requestedClassId && !/^[0-9a-f-]{36}$/i.test(requestedClassId)) {
+        return ownerApiError('INVALID_CLASS_FILTER', 400, '班级筛选参数无效', responseHeaders);
+      }
+      const classId = requestedClassId || null;
       const requestedSceneId = url.searchParams.get('sceneId');
-      const sceneId = requestedSceneId && requestedSceneId.length <= 160
-        ? requestedSceneId
-        : null;
+      if (requestedSceneId && requestedSceneId.length > 160) {
+        return ownerApiError('INVALID_SCENE_FILTER', 400, '测验筛选参数无效', responseHeaders);
+      }
+      const sceneId = requestedSceneId || null;
 
       const attemptsResult = await getEduPool().query<StoredAttempt>(
         \`SELECT attempt.id,
@@ -161,41 +163,25 @@ export async function GET(request: Request, { params }: Params) {
         [staff.organization_id, id, classId, sceneId],
       );
 
-      let sceneDetails: Record<string, {
-        title: string;
-        questions: QuizQuestionSummary[];
-      }> = {};
+      const sceneDetails: Record<string, { title: string; questions: QuizQuestionSummary[] }> = {};
       if (course.stageId) {
         const document = await (await getOwnerScopedDocumentStore(course.ownerId)).loadDocument(course.stageId);
         if (document) {
-          sceneDetails = Object.fromEntries(
-            document.scenes
-              .filter((scene) => scene.type === 'quiz' && scene.content.type === 'quiz')
-              .map((scene) => ({
-                ...scene,
-                content: scene.content,
-              }))
-              .map((scene) => {
-                if (scene.type !== 'quiz' || scene.content.type !== 'quiz') {
-                  return [scene.id, { title: scene.title, questions: [] as QuizQuestionSummary[] }];
-                }
-                return [
-                  scene.id,
-                  {
-                    title: scene.title,
-                    questions: scene.content.questions.map((question) => ({
-                      id: question.id,
-                      question: question.question,
-                      type: question.type,
-                      options: (question.options ?? []).map((option) => ({
-                        label: option.label,
-                        value: option.value,
-                      })),
-                    })),
-                  },
-                ];
-              }),
-          );
+          for (const scene of document.scenes) {
+            if (scene.type !== 'quiz' || scene.content.type !== 'quiz') continue;
+            sceneDetails[scene.id] = {
+              title: scene.title,
+              questions: scene.content.questions.map((question) => ({
+                id: question.id,
+                question: question.question,
+                type: question.type,
+                options: (question.options ?? []).map((option) => ({
+                  label: option.label,
+                  value: option.value,
+                })),
+              })),
+            };
+          }
         }
       }
 
