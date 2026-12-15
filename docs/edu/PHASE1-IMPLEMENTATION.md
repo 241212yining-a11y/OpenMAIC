@@ -109,3 +109,12 @@ The education SQL migration must be applied before enabling this endpoint. The e
 - No additional migration is required for this first class-management slice: it uses the class and class-membership tables introduced by migration 001. Apply migrations 001 and 002 before using the school course library and class management together.
 - Student authentication/provisioning, trusted roster synchronization, CSV import, class-course assignment, student-facing classroom access, attendance, learner submissions and analytics are not implemented in this slice. The current UI's membership UUID entry is an administrator/teacher integration bridge, not a production roster-import workflow.
 - No build, lint, automated tests, database migration or live school end-to-end test has been run from this GitHub-only session. The endpoints remain fail-closed until verified school identity mapping and the migrations are deployed.
+
+## Class-to-course assignment foundation
+
+- `db/migrations/003_edu_class_courses.sql` adds a tenant-safe many-to-many relation between classes and courses. Composite foreign keys prevent cross-school class/course links.
+- `app/api/edu/classes/[id]/courses/route.ts` lists, creates and removes class-course assignments. All operations derive the school from verified upstream identity and scope data access by `organization_id`.
+- Class teachers and school administrators can manage assignments for their class. A teacher may assign only courses they own; a school administrator may assign any non-archived course in the school.
+- Assignment is a teaching-plan association only. It does not publish a course, expose its native classroom to students, or grant student access.
+- Apply migration 003 after 001 and 002. No migration, build, lint, automated test or live request test has been run in this GitHub-only session. The endpoint remains fail-closed until verified school identity mapping and migrations are deployed.
+- Next: add the teacher UI for assigning school-library courses to classes, then design a separate publication state and student authorization flow. Student access must not be inferred from class membership alone.
