@@ -17,6 +17,14 @@ type OutlineResult = {
   teacherReviewNotes: string[];
 };
 
+type NativeRunSnapshot = {
+  id: string;
+  state: string;
+  stageId: string | null;
+  outline: { revision: number } | null;
+  error: { message?: string } | null;
+};
+
 export function TeacherCourseWorkbench() {
   const [subject, setSubject] = useState('科学');
   const [grade, setGrade] = useState('七年级');
@@ -28,6 +36,8 @@ export function TeacherCourseWorkbench() {
   const [outline, setOutline] = useState<OutlineResult | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [nativeGenerating, setNativeGenerating] = useState(false);
+  const [nativeStatus, setNativeStatus] = useState('');
 
   function updateObjective(index: number, value: string) {
     setOutline((current) => current
@@ -49,6 +59,7 @@ export function TeacherCourseWorkbench() {
     event.preventDefault();
     setLoading(true);
     setError('');
+    setNativeStatus('');
     setOutline(null);
     try {
       const response = await fetch('/api/edu/outline', {
@@ -73,6 +84,104 @@ export function TeacherCourseWorkbench() {
       setError(cause instanceof Error ? cause.message : '生成失败，请稍后重试。');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function continueInNativeClassroom() {
+    if (!outline) return;
+    setNativeGenerating(true);
+    setError('');
+    setNativeStatus('正在将教师审核后的教学设计提交到 OpenMAIC 原生课程引擎…');
+    try {
+      const startResponse = await fetch('/api/edu/generation-runs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject,
+          grade,
+          topic,
+          courseTitle: outline.courseTitle,
+          learningObjectives: outline.learningObjectives,
+          sections: outline.sections,
+        }),
+      });
+      const startPayload = await startResponse.json();
+      if (!startResponse.ok) {
+        throw new Error(startPayload?.error?.message || '无法启动原生课程生成，请检查学校身份和模型配置。');
+      }
+      const runId = startPayload?.run?.id as string | undefined;
+      if (!runId) throw new Error('原生课程引擎未返回有效任务编号。');
+
+      let outlineConfirmed = false;
+      for (let attempt = 0; attempt < 240; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+        const statusResponse = await fetch(`/api/generation-runs/${encodeURIComponent(runId)}`, {
+          cache: 'no-store',
+        });
+        const statusPayload = await statusResponse.json();
+        if (!statusResponse.ok) {
+          throw new Error(statusPayload?.error?.message || '读取原生课程生成状态失败。');
+        }
+        const run = statusPayload?.run as NativeRunSnapshot | undefined;
+        if (!run) throw new Error('原生课程引擎返回了空任务状态。');
+
+        if (!outlineConfirmed && run.state === 'awaiting_outline_confirmation' && run.outline) {
+          setNativeStatus('正在由原生课程引擎接收教师审核版教学大纲…');
+          const nativeOutlines = outline.sections.map((section, index) => ({
+            id: `edu-${runId}-${index + 1}`,
+            type: 'slide',
+            title: section.title,
+            description: `教师教学环节：${section.title}。教师活动：${section.teacherActions.join('；')}。学生活动：${section.studentActivities.join('；')}。学习评价：${section.assessment}`,
+            keyPoints: [
+              ...section.teacherActions.map((item) => `教师：${item}`),
+              ...section.studentActivities.map((item) => `学生：${item}`),
+              `学习评价：${section.assessment}`,
+            ].slice(0, 12),
+            teachingObjective: outline.learningObjectives.join('；'),
+            estimatedDuration: section.durationMinutes * 60,
+            order: index + 1,
+          }));
+          const confirmResponse = await fetch(`/api/generation-runs/${encodeURIComponent(runId)}/confirm-outline`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              commandId: `edu-confirm-${runId}`,
+              outlineRevision: run.outline.revision,
+              outlines: nativeOutlines,
+            }),
+          });
+          const confirmPayload = await confirmResponse.json();
+          if (!confirmResponse.ok) {
+            throw new Error(confirmPayload?.error?.message || '教师审核版大纲提交失败，请重试。');
+          }
+          outlineConfirmed = true;
+          setNativeStatus('教师大纲已确认，OpenMAIC 正在生成原生课堂页面与互动内容…');
+        }
+
+        if (run.stageId) {
+          setNativeStatus('原生课堂已创建，正在打开课堂编辑页面…');
+          window.location.assign(`/classroom/${encodeURIComponent(run.stageId)}`);
+          return;
+        }
+        if (run.state === 'paused' || run.state === 'ended') {
+          throw new Error(run.error?.message || '原生课程生成已暂停，请返回工作台查看任务状态。');
+        }
+        if (run.state === 'completed') {
+          throw new Error('课程生成已结束，但未返回课堂编号，请从工作台课程列表打开。');
+        }
+        if (attempt % 5 === 0) {
+          setNativeStatus(
+            run.state === 'awaiting_outline_confirmation'
+              ? '等待教师大纲确认流程…'
+              : 'OpenMAIC 正在生成原生课程，请稍候…',
+          );
+        }
+      }
+      throw new Error('原生课程生成时间较长，任务仍可能在后台继续。请前往 OpenMAIC 工作台查看生成进度。');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '进入原生课程失败，请稍后重试。');
+    } finally {
+      setNativeGenerating(false);
     }
   }
 
@@ -114,7 +223,7 @@ export function TeacherCourseWorkbench() {
           <textarea value={constraints} onChange={(e) => setConstraints(e.target.value)} rows={3} className="resize-y rounded-lg border border-input bg-background px-3 py-2.5" />
         </label>
         {error ? <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
-        <button type="submit" disabled={loading} className="mt-5 w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">
+        <button type="submit" disabled={loading || nativeGenerating} className="mt-5 w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">
           {loading ? '正在生成教学设计…' : 'AI 辅助生成教学设计草稿'}
         </button>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">AI 生成内容仅作为教师备课参考，不自动发布、不替代教师审核与教学评价。</p>
@@ -157,7 +266,11 @@ export function TeacherCourseWorkbench() {
               </article>
             ))}
             {outline.teacherReviewNotes.length ? <div className="rounded-xl bg-muted/60 p-4"><h5 className="font-semibold">教师审核提示</h5><ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">{outline.teacherReviewNotes.map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
-            <div className="rounded-lg border border-primary/30 p-3 text-sm leading-6">当前为 AI 教学设计草稿。下一步将接入 OpenMAIC 原生课程编辑器，由教师继续编辑并决定是否用于课堂。</div>
+            <div className="rounded-lg border border-primary/30 p-3 text-sm leading-6">教师审核确认后，系统会把已审定的教学环节传入 OpenMAIC 原生生成引擎，生成正式课堂页面；不会自动发布给学生。</div>
+            {nativeStatus ? <p aria-live="polite" className="rounded-lg bg-muted p-3 text-sm leading-6">{nativeStatus}</p> : null}
+            <button type="button" onClick={continueInNativeClassroom} disabled={nativeGenerating} className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">
+              {nativeGenerating ? '正在创建原生课堂…' : '确认教学设计并生成 OpenMAIC 原生课堂'}
+            </button>
           </div>
         )}
       </section>
