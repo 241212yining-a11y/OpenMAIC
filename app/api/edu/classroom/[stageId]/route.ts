@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { NextRequest } from 'next/server';
+import type { AppDocument } from '@/lib/document-store/persistence-types';
 import { isServerPersistenceConfigured } from '@/lib/config/feature-flags';
 import { getOwnerScopedDocumentStore } from '@/lib/server/agent-runtime/owner-scoped-documents';
 import { ownerNotFound, ownerJson } from '@/lib/server/agent-runtime/route-response';
@@ -11,6 +12,75 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 type Params = { params: Promise<{ stageId: string }> };
+
+/**
+ * Reduce the native document to the material a student may read.
+ *
+ * Playback actions, teacher/agent configuration, private outline prompts,
+ * discussion state and PBL/interactive runtime payloads are intentionally not
+ * exposed by this first read-only student surface. Quiz answer keys and
+ * teacher-authored analyses are also removed before serialization.
+ */
+function toStudentDocument(document: AppDocument) {
+  const scenes = [...document.scenes]
+    .sort((a, b) => a.order - b.order)
+    .map((scene) => {
+      const base = {
+        id: scene.id,
+        stageId: scene.stageId,
+        title: scene.title,
+        order: scene.order,
+      };
+
+      if (scene.type === 'slide' && scene.content.type === 'slide') {
+        return {
+          ...base,
+          type: 'slide',
+          content: {
+            type: 'slide',
+            canvas: scene.content.canvas,
+          },
+        };
+      }
+
+      if (scene.type === 'quiz' && scene.content.type === 'quiz') {
+        return {
+          ...base,
+          type: 'quiz',
+          content: {
+            type: 'quiz',
+            questions: scene.content.questions.map((question) => ({
+              id: question.id,
+              type: question.type,
+              question: question.question,
+              ...(question.options
+                ? {
+                    options: question.options.map((option) => ({
+                      label: option.label,
+                      value: option.value,
+                    })),
+                  }
+                : {}),
+            })),
+          },
+        };
+      }
+
+      return {
+        ...base,
+        type: 'unsupported',
+        content: { type: 'unsupported' },
+      };
+    });
+
+  return {
+    stage: {
+      id: document.stage.id,
+      name: document.stage.name,
+    },
+    scenes,
+  };
+}
 
 /**
  * Student-facing read adapter for Edu classrooms.
@@ -43,7 +113,11 @@ export async function GET(request: NextRequest, { params }: Params) {
       if (!document) return ownerNotFound(responseHeaders);
 
       const response = ownerJson(
-        { courseId: access.courseId, document },
+        {
+          courseId: access.courseId,
+          courseTitle: access.courseTitle,
+          document: toStudentDocument(document),
+        },
         200,
         responseHeaders,
       );
