@@ -100,6 +100,8 @@ export function TeacherCourseWorkbench() {
           subject,
           grade,
           topic,
+          studentInteraction,
+          teachingConstraints: constraints,
           courseTitle: outline.courseTitle,
           learningObjectives: outline.learningObjectives,
           sections: outline.sections,
