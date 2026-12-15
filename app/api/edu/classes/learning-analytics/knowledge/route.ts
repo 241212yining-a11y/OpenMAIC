@@ -57,7 +57,10 @@ export async function GET(request: Request) {
                 COUNT(e.id) FILTER (WHERE e.is_correct IS NOT NULL)::int AS "answeredCount",
                 ROUND(AVG(CASE WHEN e.is_correct THEN 1.0 WHEN e.is_correct IS FALSE THEN 0.0 ELSE NULL END)*100,1) AS "correctRate",
                 COUNT(DISTINCT e.student_membership_id)::int AS "coveredStudents",
-                COUNT(e.id) FILTER (WHERE e.evidence_status='provisional')::int AS "provisionalEvidenceCount"
+                (SELECT COUNT(*)::int FROM edu_learning_evidence pe
+                  WHERE pe.organization_id=$1 AND pe.class_id=$2
+                    AND pe.textbook_edition_id=n.textbook_edition_id
+                    AND pe.knowledge_node_id=n.id AND pe.evidence_status='provisional') AS "provisionalEvidenceCount"
            FROM edu_knowledge_nodes n
            LEFT JOIN edu_learning_evidence e
              ON e.textbook_edition_id=n.textbook_edition_id AND e.knowledge_node_id=n.id
