@@ -14,7 +14,9 @@ async function main() {
   const schoolCode = required('EDU_BOOTSTRAP_SCHOOL_CODE');
   const username = required('EDU_BOOTSTRAP_ADMIN_USERNAME');
   if (!/^[A-Za-z0-9._-]{3,64}$/.test(username)) {
-    throw new Error('EDU_BOOTSTRAP_ADMIN_USERNAME must be 3-64 letters, numbers, dots, underscores or hyphens');
+    throw new Error(
+      'EDU_BOOTSTRAP_ADMIN_USERNAME must be 3-64 letters, numbers, dots, underscores or hyphens',
+    );
   }
   const displayName = required('EDU_BOOTSTRAP_ADMIN_NAME');
   const temporaryPassword = randomBytes(18).toString('base64url');
@@ -37,7 +39,9 @@ async function main() {
       `SELECT id FROM edu_organizations WHERE code = $1 AND status = 'active'`,
       [schoolCode],
     );
-    if (school.rows.length !== 1) throw new Error('The active school code was not found or is ambiguous');
+    if (school.rows.length !== 1) {
+      throw new Error('The active school code was not found or is ambiguous');
+    }
     const orgId = school.rows[0].id;
     const upstreamUserId = `edu-managed:${orgId}:${accountId}`;
     const issuer = `urn:openmaic-edu:managed:${orgId}`;
@@ -47,7 +51,9 @@ async function main() {
         LIMIT 1`,
       [orgId],
     );
-    if (existing.rows.length) throw new Error('This school already has an active administrator; bootstrap is one-time only');
+    if (existing.rows.length) {
+      throw new Error('This school already has an active administrator; bootstrap is one-time only');
+    }
 
     const client = await pool.connect();
     try {
@@ -65,7 +71,15 @@ async function main() {
            (id, organization_id, membership_id, username, username_normalized,
             password_salt, password_hash, must_change_password, status)
          VALUES ($1, $2, $3, $4, $5, $6, $7, true, 'active')`,
-        [accountId, orgId, membershipId, username, normalized, salt.toString('base64url'), derived.toString('base64url')],
+        [
+          accountId,
+          orgId,
+          membershipId,
+          username,
+          normalized,
+          salt.toString('base64url'),
+          derived.toString('base64url'),
+        ],
       );
       await client.query(
         `INSERT INTO edu_account_audit_events
@@ -83,7 +97,14 @@ async function main() {
 
     // This is the only time the generated bootstrap password is printed.
     process.stdout.write(
-      `School administrator created.\nSchool code: ${schoolCode}\nUsername: ${username}\nTemporary password: ${temporaryPassword}\nChange this password immediately after first login.\n`,
+      [
+        'School administrator created.',
+        `School code: ${schoolCode}`,
+        `Username: ${username}`,
+        `Temporary password: ${temporaryPassword}`,
+        'Change this password immediately after first login.',
+        '',
+      ].join('\n'),
     );
   } finally {
     await pool.end();
@@ -91,6 +112,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  process.stderr.write(`Edu administrator bootstrap failed: ${error instanceof Error ? error.message : String(error)}\n`);
+  const message = error instanceof Error ? error.message : String(error);
+  process.stderr.write(`Edu administrator bootstrap failed: ${message}\n`);
   process.exitCode = 1;
 });
