@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 type SchoolClass = { id: string; name: string; gradeLabel: string | null };
+type ClassStudent = { membershipId: string; displayName: string | null; memberType: 'teacher' | 'student' };
+type ClassCourse = { courseId: string; title: string; subject: string; grade: string; status: string; isPublishedToClass: boolean };
 type PaperJob = {
   jobId: string;
   classId: string;
@@ -35,9 +37,18 @@ const statusLabel: Record<PaperJob['status'], string> = {
 export function TeacherPaperAnalysisJobs() {
   const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [classId, setClassId] = useState('');
+  const [students, setStudents] = useState<ClassStudent[]>([]);
+  const [courses, setCourses] = useState<ClassCourse[]>([]);
+  const [studentId, setStudentId] = useState('');
+  const [courseId, setCourseId] = useState('');
+  const [enableStepGrading, setEnableStepGrading] = useState(true);
+  const [enableAnalysis, setEnableAnalysis] = useState(true);
   const [jobs, setJobs] = useState<PaperJob[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingRoster, setLoadingRoster] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,9 +59,9 @@ export function TeacherPaperAnalysisJobs() {
         fetch('/api/edu/paper-analysis/jobs' + (classId ? '?classId=' + encodeURIComponent(classId) : ''), { cache: 'no-store' }),
       ]);
       const [classPayload, jobPayload] = await Promise.all([classResponse.json(), jobResponse.json()]);
-      if (!classResponse.ok) throw new Error(classPayload?.error?.message || '读取班级失败');
-      if (!jobResponse.ok) throw new Error(jobPayload?.error?.message || '读取试卷批改任务失败');
-      setClasses((classPayload.classes ?? []) as SchoolClass[]);
+      if (!classResponse.ok) throw new Error(classPayload?.error || '读取班级失败');
+      if (!jobResponse.ok) throw new Error(jobPayload?.error || '读取试卷批改任务失败');
+      setClasses((classPayload.classes ?? []).filter((item: SchoolClass) => item.id) as SchoolClass[]);
       setJobs((jobPayload.jobs ?? []) as PaperJob[]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '读取试卷批改任务失败');
@@ -61,8 +72,68 @@ export function TeacherPaperAnalysisJobs() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    if (!classId) {
+      setStudents([]);
+      setCourses([]);
+      setStudentId('');
+      setCourseId('');
+      return;
+    }
+    let cancelled = false;
+    setLoadingRoster(true);
+    setStudents([]);
+    setCourses([]);
+    setStudentId('');
+    setCourseId('');
+    Promise.all([
+      fetch('/api/edu/classes/' + encodeURIComponent(classId) + '/members', { cache: 'no-store' }),
+      fetch('/api/edu/classes/' + encodeURIComponent(classId) + '/courses', { cache: 'no-store' }),
+    ]).then(async ([memberResponse, courseResponse]) => {
+      const [memberPayload, coursePayload] = await Promise.all([memberResponse.json(), courseResponse.json()]);
+      if (!memberResponse.ok) throw new Error(memberPayload?.error || '读取班级学生失败');
+      if (!courseResponse.ok) throw new Error(coursePayload?.error || '读取班级课程失败');
+      if (cancelled) return;
+      const trustedStudents = (memberPayload.members ?? []).filter((member: ClassStudent) => member.memberType === 'student');
+      const publishedCourses = (coursePayload.courses ?? []).filter((course: ClassCourse) => course.isPublishedToClass && course.status === 'published');
+      setStudents(trustedStudents);
+      setCourses(publishedCourses);
+      setStudentId(trustedStudents[0]?.membershipId ?? '');
+      setCourseId(publishedCourses[0]?.courseId ?? '');
+    }).catch((cause) => {
+      if (!cancelled) setError(cause instanceof Error ? cause.message : '读取班级信息失败');
+    }).finally(() => {
+      if (!cancelled) setLoadingRoster(false);
+    });
+    return () => { cancelled = true; };
+  }, [classId]);
+
+  async function createJob() {
+    if (!classId || !studentId || !courseId) return;
+    setCreating(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/edu/paper-analysis/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classId, studentMembershipId: studentId, courseId, enableStepGrading, enableAnalysis }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error || '创建批改任务失败');
+      setNotice('批改任务已创建。下一步需要上传试卷图片；当前版本尚未开放图片上传和算法启动。');
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '创建批改任务失败');
+    } finally {
+      setCreating(false);
+    }
+  }
+
   const runningCount = jobs.filter((job) => job.status === 'running' || job.status === 'uploading').length;
   const pendingReviewCount = jobs.filter((job) => job.status === 'completed').length;
+  const selectedStudent = students.find((item) => item.membershipId === studentId);
+  const selectedCourse = courses.find((item) => item.courseId === courseId);
 
   return (
     <section className="mt-8 rounded-2xl border border-border bg-card p-6 shadow-sm">
@@ -70,7 +141,7 @@ export function TeacherPaperAnalysisJobs() {
         <div>
           <p className="text-sm font-medium text-primary">精准学 · AI 辅助批改</p>
           <h2 className="mt-1 text-xl font-semibold">试卷批改任务</h2>
-          <p className="mt-1 text-sm text-muted-foreground">集中查看学校内试卷识别、主观题和解题步骤批改任务；算法结果需教师复核后才能成为正式成绩。</p>
+          <p className="mt-1 text-sm text-muted-foreground">教师选择班级、可信学生和已发布课程，建立学校私有批改任务；算法结果须经教师复核。</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
           {loading ? '正在刷新…' : '刷新任务'}
@@ -78,18 +149,58 @@ export function TeacherPaperAnalysisJobs() {
       </div>
 
       {error ? <p role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
+      {notice ? <p role="status" className="mt-4 rounded-lg bg-primary/5 p-3 text-sm text-foreground">{notice}</p> : null}
+
+      <div className="mt-5 rounded-xl border border-border p-4">
+        <h3 className="font-semibold">创建试卷批改任务</h3>
+        <p className="mt-1 text-sm text-muted-foreground">只能选择本校班级名册中已通过可信身份核验的学生，以及明确发布到该班级的课程。</p>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <label className="text-sm font-medium">班级
+            <select value={classId} onChange={(event) => setClassId(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2">
+              <option value="">请选择班级</option>
+              {classes.filter((item) => item.id).map((item) => <option key={item.id} value={item.id}>{item.name}{item.gradeLabel ? ' · ' + item.gradeLabel : ''}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-medium">学生
+            <select value={studentId} onChange={(event) => setStudentId(event.target.value)} disabled={!classId || loadingRoster} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 disabled:opacity-50">
+              <option value="">请选择可信身份学生</option>
+              {students.map((item) => <option key={item.membershipId} value={item.membershipId}>{item.displayName || '未命名学生'}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-medium">已发布课程
+            <select value={courseId} onChange={(event) => setCourseId(event.target.value)} disabled={!classId || loadingRoster} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 disabled:opacity-50">
+              <option value="">请选择课程</option>
+              {courses.map((item) => <option key={item.courseId} value={item.courseId}>{item.title}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-5 text-sm">
+          <label className="inline-flex items-center gap-2"><input type="checkbox" checked={enableStepGrading} onChange={(event) => setEnableStepGrading(event.target.checked)} />启用解题步骤批改</label>
+          <label className="inline-flex items-center gap-2"><input type="checkbox" checked={enableAnalysis} onChange={(event) => setEnableAnalysis(event.target.checked)} />启用错因分析</label>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button type="button" onClick={() => void createJob()} disabled={creating || loadingRoster || !classId || !studentId || !courseId} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">
+            {creating ? '正在创建…' : '创建批改任务'}
+          </button>
+          {loadingRoster ? <span className="text-sm text-muted-foreground">正在读取班级名册和课程…</span> : null}
+          {classId && !loadingRoster && students.length === 0 ? <span className="text-sm text-muted-foreground">该班级暂无可用于批改的可信身份学生。</span> : null}
+          {classId && !loadingRoster && courses.length === 0 ? <span className="text-sm text-muted-foreground">该班级暂无已发布课程，请先在课程管理中发布。</span> : null}
+        </div>
+        {selectedStudent && selectedCourse ? <p className="mt-3 text-xs text-muted-foreground">将为 {selectedStudent.displayName || '该学生'} 创建课程「{selectedCourse.title}」的私有批改任务。</p> : null}
+      </div>
+
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <label className="text-sm font-medium">班级筛选
+        <label className="text-sm font-medium">任务列表筛选
           <select value={classId} onChange={(event) => setClassId(event.target.value)} className="ml-3 min-w-48 rounded-lg border border-border bg-background px-3 py-2">
             <option value="">全部任教班级</option>
-            {classes.map((item) => <option key={item.id} value={item.id}>{item.name}{item.gradeLabel ? ' · ' + item.gradeLabel : ''}</option>)}
+            {classes.filter((item) => item.id).map((item) => <option key={item.id} value={item.id}>{item.name}{item.gradeLabel ? ' · ' + item.gradeLabel : ''}</option>)}
           </select>
         </label>
         <span className="text-sm text-muted-foreground">共 {jobs.length} 项 · 处理中 {runningCount} 项 · 待教师复核 {pendingReviewCount} 项</span>
       </div>
 
       {loading ? <p className="py-8 text-center text-sm text-muted-foreground">正在读取任务…</p> :
-        jobs.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">暂无试卷批改任务。后续可从班级作业入口创建任务。</p> :
+        jobs.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">暂无试卷批改任务。</p> :
         <div className="mt-5 space-y-3">
           {jobs.map((job) => (
             <article key={job.jobId} className="rounded-xl border border-border p-4">
