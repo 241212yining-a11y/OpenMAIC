@@ -310,9 +310,11 @@ export function ManagedAccountAdmin() {
                           : '学生'}
                     </td>
                     <td className="px-3 py-3">
-                      {account.status === 'active' && account.accountStatus !== 'disabled'
-                        ? '正常'
-                        : '已停用'}
+                      {account.status !== 'active' || account.accountStatus === 'disabled'
+                        ? '已停用'
+                        : account.accountStatus === 'locked'
+                          ? '已锁定'
+                          : '正常'}
                     </td>
                     <td className="px-3 py-3">
                       {account.mustChangePassword ? '待修改' : hasLogin ? '已完成' : '—'}
