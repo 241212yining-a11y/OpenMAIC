@@ -120,7 +120,7 @@ async function withPendingClaim(
   method: OwnerAuthMethod,
   claimHeaders: () => Promise<Headers>,
 ): Promise<OwnerPrincipal> {
-  if (principal.kind === 'anonymous' || isSharedTeamAuthMethod(method)) return principal;
+  if (principal.kind === 'anonymous' || isSharedTeamAuthMethod(method) || method.acceptsAnonymousClaim === false) return principal;
   const fromOwnerId = readAnonymousOwnerId(await claimHeaders());
   if (fromOwnerId === undefined || fromOwnerId === principal.ownerId) return principal;
   return { ...principal, pendingClaim: { fromOwnerId, assurance: 'unverified-legacy' } };
