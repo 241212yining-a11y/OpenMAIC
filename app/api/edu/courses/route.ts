@@ -6,6 +6,7 @@ import { apiSuccess } from '@/lib/server/api-response';
 import { ownerApiError, ownerNotFound, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
 import { getOwnerScopedDocumentStore } from '@/lib/server/agent-runtime/owner-scoped-documents';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
+import { MAX_START_BODY_BYTES, readJsonBody } from '@/lib/server/generation/run/input';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
 
 export const runtime = 'nodejs';
@@ -112,8 +113,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   return withRequestOwner(request, async (principal, responseHeaders) => {
-    const body = await request.json().catch(() => null);
-    const parsed = createSchema.safeParse(body);
+    const body = await readJsonBody(request, MAX_START_BODY_BYTES);
+    if (!body.ok) return ownerApiError('INVALID_REQUEST', body.status, body.message, responseHeaders);
+    const parsed = createSchema.safeParse(body.value);
     if (!parsed.success) {
       return ownerApiError('INVALID_INPUT', 400, '课程信息不完整，无法保存到学校课程库', responseHeaders);
     }
