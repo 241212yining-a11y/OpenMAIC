@@ -67,43 +67,170 @@ function SlideScene({ scene }: { scene: StudentScene }) {
   );
 }
 
-function QuizScene({ scene }: { scene: StudentScene }) {
+function QuizScene({ scene, stageId }: { scene: StudentScene; stageId: string }) {
   const content = scene.content;
   const questions = Array.isArray(content.questions) ? content.questions as Array<{
-    id: string; type: string; question: string; options?: Array<{ label: string; value: string }>;
+    id: string;
+    type: string;
+    question: string;
+    options?: Array<{ label: string; value: string }>;
   }> : [];
+  const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
+  const [attemptId, setAttemptId] = useState(() => crypto.randomUUID());
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<{
+    objectiveResults: Array<{ questionId: string; status: 'correct' | 'incorrect'; earned: number }>;
+    objectiveEarned: number;
+    objectiveTotal: number;
+    needsTeacherReview: boolean;
+  } | null>(null);
+
+  function updateMultiple(questionId: string, value: string, checked: boolean) {
+    setAnswers((current) => {
+      const selected = Array.isArray(current[questionId]) ? current[questionId] as string[] : [];
+      const next = checked
+        ? [...selected.filter((item) => item !== value), value]
+        : selected.filter((item) => item !== value);
+      return { ...current, [questionId]: next };
+    });
+    setResult(null);
+  }
+
+  async function submit() {
+    setSubmitting(true);
+    setError('');
+    try {
+      const response = await fetch('/api/edu/classroom/' + encodeURIComponent(stageId) + '/quiz-attempts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ sceneId: scene.id, attemptId, answers }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(body?.error?.message || body?.message || body?.error || '提交失败，请稍后重试。');
+      }
+      const payload = body?.data ?? body;
+      setResult({
+        objectiveResults: Array.isArray(payload.objectiveResults) ? payload.objectiveResults : [],
+        objectiveEarned: Number(payload.objectiveEarned ?? 0),
+        objectiveTotal: Number(payload.objectiveTotal ?? 0),
+        needsTeacherReview: payload.needsTeacherReview === true,
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '提交失败，请稍后重试。');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5">
       <div className="rounded-xl border border-border bg-card p-5">
-        <p className="text-sm font-medium text-primary">随堂练习预览</p>
+        <p className="text-sm font-medium text-primary">随堂测验</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          当前页面仅展示题目，不提交答案，也不会向学生暴露标准答案。正式答题与学习记录功能将在下一步接入。
+          答案由学校课堂服务端核验。客观题提交后显示得分，简答题由教师后续评阅。
         </p>
       </div>
-      {questions.map((question, index) => (
-        <article key={question.id} className="rounded-xl border border-border bg-card p-5">
-          <p className="text-xs font-medium text-muted-foreground">第 {index + 1} 题</p>
-          <h2 className="mt-2 whitespace-pre-wrap font-medium leading-7">{question.question}</h2>
-          {Array.isArray(question.options) && question.options.length > 0 ? (
-            <ol className="mt-4 space-y-2">
-              {question.options.map((option, optionIndex) => (
-                <li key={option.value || optionIndex} className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
-                  <span className="mr-2 font-medium text-muted-foreground">
-                    {String.fromCharCode(65 + optionIndex)}.
-                  </span>
-                  {option.label}
-                </li>
-              ))}
-            </ol>
+      {questions.map((question, index) => {
+        const selected = answers[question.id];
+        const questionResult = result?.objectiveResults.find((item) => item.questionId === question.id);
+        return (
+          <article key={question.id} className="rounded-xl border border-border bg-card p-5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-medium text-muted-foreground">第 {index + 1} 题</p>
+              {questionResult ? (
+                <span className={questionResult.status === 'correct' ? 'text-xs font-medium text-emerald-700' : 'text-xs font-medium text-muted-foreground'}>
+                  {questionResult.status === 'correct' ? '回答正确' : '需要订正'}
+                </span>
+              ) : null}
+            </div>
+            <h2 className="mt-2 whitespace-pre-wrap font-medium leading-7">{question.question}</h2>
+            {question.type === 'short_answer' ? (
+              <textarea
+                value={typeof selected === 'string' ? selected : ''}
+                onChange={(event) => {
+                  setAnswers((current) => ({ ...current, [question.id]: event.target.value }));
+                  setResult(null);
+                }}
+                rows={4}
+                maxLength={4000}
+                placeholder="请输入你的答案"
+                disabled={Boolean(result) || submitting}
+                className="mt-4 w-full rounded-lg border border-border bg-background p-3 text-sm outline-none focus:border-primary"
+              />
+            ) : (
+              <div className="mt-4 space-y-2">
+                {(question.options ?? []).map((option, optionIndex) => {
+                  const multiple = question.type === 'multiple';
+                  const checked = multiple
+                    ? Array.isArray(selected) && selected.includes(option.value)
+                    : selected === option.value;
+                  return (
+                    <label key={option.value || optionIndex} className="flex cursor-pointer items-start gap-3 rounded-lg bg-muted/50 px-3 py-3 text-sm hover:bg-muted">
+                      <input
+                        type={multiple ? 'checkbox' : 'radio'}
+                        name={'edu-quiz-' + scene.id + '-' + question.id}
+                        checked={checked}
+                        disabled={Boolean(result) || submitting}
+                        onChange={(event) => {
+                          if (multiple) updateMultiple(question.id, option.value, event.target.checked);
+                          else {
+                            setAnswers((current) => ({ ...current, [question.id]: option.value }));
+                            setResult(null);
+                          }
+                        }}
+                        className="mt-0.5"
+                      />
+                      <span className="mr-1 font-medium text-muted-foreground">{String.fromCharCode(65 + optionIndex)}.</span>
+                      <span>{option.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </article>
+        );
+      })}
+      {error ? <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p> : null}
+      {result ? (
+        <div className="rounded-xl border border-border bg-card p-5">
+          <p className="font-semibold">提交成功</p>
+          {result.objectiveTotal > 0 ? (
+            <p className="mt-2 text-sm">客观题得分：{result.objectiveEarned} / {result.objectiveTotal}</p>
+          ) : null}
+          {result.needsTeacherReview ? (
+            <p className="mt-2 text-sm text-muted-foreground">简答题已提交，等待教师评阅。系统不会自动公布标准答案。</p>
           ) : (
-            <p className="mt-3 text-sm text-muted-foreground">简答题</p>
+            <p className="mt-2 text-sm text-muted-foreground">本次客观题结果已记录。</p>
           )}
-        </article>
-      ))}
+          <button
+            type="button"
+            onClick={() => {
+              setAnswers({});
+              setAttemptId(crypto.randomUUID());
+              setResult(null);
+              setError('');
+            }}
+            className="mt-4 rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"
+          >
+            再做一次
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={submitting || questions.length === 0}
+          className="rounded-lg bg-primary px-5 py-3 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {submitting ? '正在提交…' : '提交测验'}
+        </button>
+      )}
     </div>
   );
 }
-
 export function StudentClassroomViewer({ stageId }: { stageId: string }) {
   const router = useRouter();
   const [payload, setPayload] = useState<StudentClassroomPayload | null>(null);
@@ -252,7 +379,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
               </div>
             </div>
             {scene?.type === 'slide' ? <SlideScene scene={scene} /> : null}
-            {scene?.type === 'quiz' ? <QuizScene scene={scene} /> : null}
+            {scene?.type === 'quiz' ? <QuizScene scene={scene} stageId={stageId} /> : null}
             {scene && scene.type !== 'slide' && scene.type !== 'quiz' ? (
               <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
                 该环节暂未开放学生端展示，请联系任课教师。
