@@ -2,7 +2,12 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
-import { clearSessionCookie, getEduPool, hashSessionToken, sameOriginRequest } from '@/lib/server/edu/managed-accounts';
+import {
+  clearSessionCookie,
+  getEduPool,
+  hashSessionToken,
+  sameOriginRequest,
+} from '@/lib/server/edu/managed-accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,7 +37,10 @@ export async function POST(request: Request) {
         return new Response('Logout unavailable', { status: 503, headers: responseHeaders });
       }
     }
-    const response = NextResponse.json({ success: true }, { status: 200, headers: responseHeaders });
+    const response = NextResponse.json(
+      { success: true },
+      { status: 200, headers: responseHeaders },
+    );
     response.headers.append('Set-Cookie', clearSessionCookie());
     response.headers.set('Cache-Control', 'no-store');
     return response;
