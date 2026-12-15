@@ -99,3 +99,13 @@ The education SQL migration must be applied before enabling this endpoint. The e
 - The school library's outline version is an immutable teaching-design snapshot. It is not yet a full snapshot of every native scene/asset, and version restore/compare, class assignment, publication workflow, learner runtime analytics and roster management remain future work.
 - Migration 002 has not been applied to a live database. The APIs remain fail-closed until a verified school identity and active membership exist.
 - No build, lint, automated test or live migration has been run in this GitHub-only editing session.
+
+## Class management and roster foundation (next phase)
+
+- `app/api/edu/classes/route.ts` provides tenant-scoped class listing and creation. A class creator is automatically enrolled as a teacher member of that class.
+- `app/api/edu/classes/[id]/members/route.ts` lists, adds and removes class memberships. Every operation derives the organization from the verified upstream identity; class, member and roster queries include the organization boundary.
+- `components/edu/ClassManagement.tsx` adds class creation and roster management to the teacher workspace. The initial UI accepts an existing school membership UUID to add a student; it does not create student accounts or collect student personal data.
+- Only verified teacher or school-admin principals with exactly one active school membership can access these endpoints. Class teachers and school admins can manage their class roster; assigning or removing a teacher membership is restricted to school admins. A target member must already exist, be active, belong to the same school and have the role matching the requested member type.
+- No additional migration is required for this first class-management slice: it uses the class and class-membership tables introduced by migration 001. Apply migrations 001 and 002 before using the school course library and class management together.
+- Student authentication/provisioning, trusted roster synchronization, CSV import, class-course assignment, student-facing classroom access, attendance, learner submissions and analytics are not implemented in this slice. The current UI's membership UUID entry is an administrator/teacher integration bridge, not a production roster-import workflow.
+- No build, lint, automated tests, database migration or live school end-to-end test has been run from this GitHub-only session. The endpoints remain fail-closed until verified school identity mapping and the migrations are deployed.
