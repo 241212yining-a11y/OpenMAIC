@@ -123,7 +123,9 @@ function assertMethodShape(method: OwnerAuthMethod, index: number): void {
       (hook) => method[hook] === undefined || typeof method[hook] === 'function',
     ) &&
     (method.issuesAnonymousOwners === undefined ||
-      typeof method.issuesAnonymousOwners === 'boolean');
+      typeof method.issuesAnonymousOwners === 'boolean') &&
+    (method.acceptsAnonymousClaim === undefined ||
+      typeof method.acceptsAnonymousClaim === 'boolean');
   if (!valid) {
     throw new Error(`configureOwnerAuthentication: methods[${index}] must be ${METHOD_SHAPE}.`);
   }
