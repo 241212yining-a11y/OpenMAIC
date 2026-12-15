@@ -76,6 +76,13 @@ export async function POST(request: Request) {
       account.membership_status !== 'active' ||
       account.organization_status !== 'active'
     ) {
+      // Keep unknown/disabled usernames on the same password-hash work path
+      // as known accounts to reduce account-enumeration timing differences.
+      await verifyManagedPassword(
+        parsed.data.password,
+        Buffer.alloc(16).toString('base64url'),
+        Buffer.alloc(64).toString('base64url'),
+      );
       await client.query('ROLLBACK');
       return NextResponse.json({ error: '学校代码、用户名或密码错误' }, { status: 401 });
     }
