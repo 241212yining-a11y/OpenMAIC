@@ -38,6 +38,7 @@ export function TeacherCourseWorkbench() {
   const [loading, setLoading] = useState(false);
   const [nativeGenerating, setNativeGenerating] = useState(false);
   const [nativeStatus, setNativeStatus] = useState('');
+  const [nativeStageId, setNativeStageId] = useState<string | null>(null);
 
   function updateObjective(index: number, value: string) {
     setOutline((current) => current
@@ -87,10 +88,38 @@ export function TeacherCourseWorkbench() {
     }
   }
 
+  async function saveNativeCourseToSchoolLibrary(stageId: string) {
+    if (!outline) return;
+    setNativeStatus('正在保存课程到学校课程库…');
+    const response = await fetch('/api/edu/courses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        stageId,
+        title: outline.courseTitle,
+        subject,
+        grade,
+        durationMinutes: duration,
+        outline: {
+          courseTitle: outline.courseTitle,
+          learningObjectives: outline.learningObjectives,
+          sections: outline.sections,
+        },
+      }),
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload?.error?.message || '原生课堂已生成，但保存到学校课程库失败。请确认已执行学校课程库数据库迁移。');
+    }
+    setNativeStatus('课程已保存到学校课程库（版本 V' + payload.versionNumber + '），正在打开原生课堂…');
+    window.location.assign('/classroom/' + encodeURIComponent(stageId));
+  }
+
   async function continueInNativeClassroom() {
     if (!outline) return;
     setNativeGenerating(true);
     setError('');
+    setNativeStageId(null);
     setNativeStatus('正在将教师审核后的教学设计提交到 OpenMAIC 原生课程引擎…');
     try {
       const startResponse = await fetch('/api/edu/generation-runs', {
@@ -176,8 +205,8 @@ export function TeacherCourseWorkbench() {
         }
 
         if (run.stageId) {
-          setNativeStatus('原生课堂已创建，正在打开课堂编辑页面…');
-          window.location.assign(`/classroom/${encodeURIComponent(run.stageId)}`);
+          setNativeStageId(run.stageId);
+          await saveNativeCourseToSchoolLibrary(run.stageId);
           return;
         }
         if (run.state === 'paused' || run.state === 'ended') {
@@ -285,7 +314,8 @@ export function TeacherCourseWorkbench() {
             {outline.teacherReviewNotes.length ? <div className="rounded-xl bg-muted/60 p-4"><h5 className="font-semibold">教师审核提示</h5><ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">{outline.teacherReviewNotes.map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
             <div className="rounded-lg border border-primary/30 p-3 text-sm leading-6">教师审核确认后，系统会把已审定的教学环节传入 OpenMAIC 原生生成引擎，生成正式课堂页面；不会自动发布给学生。</div>
             {nativeStatus ? <p aria-live="polite" className="rounded-lg bg-muted p-3 text-sm leading-6">{nativeStatus}</p> : null}
-            <button type="button" onClick={continueInNativeClassroom} disabled={nativeGenerating} className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">
+            {nativeStageId ? <button type="button" onClick={() => { void saveNativeCourseToSchoolLibrary(nativeStageId).catch((cause) => setError(cause instanceof Error ? cause.message : "保存学校课程库失败。")); }} disabled={nativeGenerating} className="w-full rounded-lg border border-primary px-4 py-3 text-sm font-semibold text-primary transition hover:bg-primary/5 disabled:opacity-60">重试保存到学校课程库</button> : null}
+            <button type="button" onClick={continueInNativeClassroom} disabled={nativeGenerating || Boolean(nativeStageId)} className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">
               {nativeGenerating ? '正在创建原生课堂…' : '确认教学设计并生成 OpenMAIC 原生课堂'}
             </button>
           </div>
