@@ -6,7 +6,7 @@ import { ownerApiError, ownerNotFound, withOwnerResponseHeaders } from '@/lib/se
 import { getOwnerScopedDocumentStore } from '@/lib/server/agent-runtime/owner-scoped-documents';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
-import { getEduPool } from '@/lib/server/edu/managed-accounts';
+import { getEduPool, sameOriginRequest } from '@/lib/server/edu/managed-accounts';
 import { resolveEduStageStudentAccess } from '@/lib/server/edu/classroom-access';
 import { gradeChoiceQuestions } from '@/lib/quiz/grading';
 import type { QuizQuestion } from '@/lib/types/stage';
@@ -56,6 +56,9 @@ type Params = { params: Promise<{ stageId: string }> };
 export async function POST(request: Request, { params }: Params) {
   const { stageId } = await params;
   if (!/^stage-[A-Za-z0-9_-]{4,80}$/.test(stageId)) return ownerNotFound(new Headers());
+  if (!sameOriginRequest(request)) {
+    return ownerApiError('ORIGIN_CHECK_FAILED', 403, '请求来源校验失败', new Headers());
+  }
 
   return withRequestOwner(request, async (principal, responseHeaders) => {
     const body = await readJsonBody(request, MAX_COMMAND_BODY_BYTES);
@@ -137,7 +140,7 @@ export async function POST(request: Request, { params }: Params) {
               AND assignment.course_id = $2
             ORDER BY publication.published_at DESC
             LIMIT 1
-            FOR SHARE OF assignment`,
+            FOR SHARE OF assignment, publication, cm, course`,
           [access.organizationId, access.courseId, student.id],
         );
         const classId = assignment.rows[0]?.class_id;
