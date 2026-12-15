@@ -87,3 +87,15 @@ The education SQL migration must be applied before enabling this endpoint. The e
 - The teacher endpoint is implemented but cannot authorize real school users until the deployment's verified identity method and school membership data are configured.
 - The outline preview is not yet converted into OpenMAIC's native course DSL or opened in its native editor. The next integration task is to translate the teacher-approved outline into the existing generation/editor pipeline, preserving teacher approval as a hard gate.
 - No database migration was run against a live school database. No build, lint or automated tests were run from this GitHub-only editing session.
+
+
+## School course library and immutable versions (next phase)
+
+- `db/migrations/002_edu_native_course_link.sql` adds a tenant-scoped unique link from an Edu course record to its OpenMAIC native `stageId`. Apply migration 001 first, then 002.
+- `app/api/edu/courses/route.ts` lists courses only inside the verified teacher's single active organization. Creating a school record first loads the submitted native classroom through the existing owner-bound document store, so a client cannot link a classroom owned by another OpenMAIC identity. The initial teacher-approved outline is stored as version 1.
+- `app/api/edu/courses/[id]/versions/route.ts` reads tenant-scoped course history and appends immutable snapshots with optimistic version checks. Only the course owner teacher or a school administrator may append a version; a stale expected version returns 409.
+- `components/edu/SchoolCourseLibrary.tsx` displays the school's courses, native classroom links and version history. It is mounted below the teacher workbench.
+- The teacher workbench attempts to register a native classroom in the school library after generation. If the school database migration or identity setup is missing, it keeps the native stage id and offers a retry rather than discarding the generated classroom.
+- The school library's outline version is an immutable teaching-design snapshot. It is not yet a full snapshot of every native scene/asset, and version restore/compare, class assignment, publication workflow, learner runtime analytics and roster management remain future work.
+- Migration 002 has not been applied to a live database. The APIs remain fail-closed until a verified school identity and active membership exist.
+- No build, lint, automated test or live migration has been run in this GitHub-only editing session.
