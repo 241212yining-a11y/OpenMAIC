@@ -34,7 +34,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 
     try {
       const access = await resolveEduStageStudentAccess(principal, stageId);
-      if (!access?.allowed || !access.ownerId) {
+      if (!access?.isStudent || !access.allowed || !access.ownerId) {
         return ownerNotFound(responseHeaders);
       }
 
