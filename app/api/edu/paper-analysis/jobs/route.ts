@@ -97,7 +97,7 @@ export async function POST(request: Request) {
             AND student.id = student_member.membership_id
             AND student.role = 'student'
             AND student.status = 'active'
-            AND student.identity_source IN ('school_sso', 'school_sis', 'school_managed')
+            AND student.identity_source IN ('school_sso', 'school_sis')
             AND student.identity_issuer IS NOT NULL
             AND student.identity_subject IS NOT NULL
             AND student.identity_verified_at IS NOT NULL
@@ -146,6 +146,57 @@ export async function POST(request: Request) {
     } catch (error) {
       console.error('[edu] paper analysis job creation failed', error);
       return ownerApiError('PAPER_ANALYSIS_JOB_CREATE_FAILED', 503, '创建试卷批改任务失败，请检查迁移 009', headers);
+    }
+  });
+}
+
+
+export async function GET(request: Request) {
+  return withRequestOwner(request, async (principal, headers) => {
+    const teacher = await resolveTeacher(principal);
+    if (!teacher) {
+      return ownerApiError('TEACHER_ACCESS_REQUIRED', 403, '需要唯一且有效的学校教师身份', headers);
+    }
+    const classId = new URL(request.url).searchParams.get('classId');
+    if (classId && !/^[0-9a-f-]{36}$/i.test(classId)) {
+      return ownerApiError('INVALID_CLASS_ID', 400, '班级 ID 无效', headers);
+    }
+    try {
+      const result = await getEduPool().query(
+        `SELECT j.id AS "jobId", j.class_id AS "classId", cls.name AS "className",
+                j.course_id AS "courseId", course.title AS "courseTitle",
+                j.student_membership_id AS "studentMembershipId",
+                student.display_name AS "studentName", j.session_id AS "sessionId",
+                j.paper_id AS "paperId", j.status, j.enable_step_grading AS "enableStepGrading",
+                j.enable_analysis AS "enableAnalysis", j.failure_code AS "failureCode",
+                j.failure_message AS "failureMessage", j.created_at AS "createdAt",
+                j.updated_at AS "updatedAt", j.completed_at AS "completedAt"
+           FROM edu_paper_analysis_jobs j
+           JOIN edu_classes cls
+             ON cls.organization_id = j.organization_id AND cls.id = j.class_id
+           JOIN edu_courses course
+             ON course.organization_id = j.organization_id AND course.id = j.course_id
+           JOIN edu_memberships student
+             ON student.organization_id = j.organization_id AND student.id = j.student_membership_id
+          WHERE j.organization_id = $1
+            AND ($2::uuid IS NULL OR j.class_id = $2::uuid)
+            AND EXISTS (
+              SELECT 1 FROM edu_class_members cm
+               WHERE cm.organization_id = j.organization_id
+                 AND cm.class_id = j.class_id
+                 AND cm.membership_id = $3
+                 AND cm.member_type = 'teacher'
+            )
+          ORDER BY j.created_at DESC
+          LIMIT 100`,
+        [teacher.organization_id, classId, teacher.id],
+      );
+      const response = withOwnerResponseHeaders(apiSuccess({ jobs: result.rows }), headers);
+      response.headers.set('Cache-Control', 'private, no-store');
+      return response;
+    } catch (error) {
+      console.error('[edu] paper analysis job list failed', error);
+      return ownerApiError('PAPER_ANALYSIS_JOB_LIST_FAILED', 503, '无法读取试卷批改任务，请检查迁移 009', headers);
     }
   });
 }
