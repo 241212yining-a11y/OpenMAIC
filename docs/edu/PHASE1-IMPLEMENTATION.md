@@ -49,13 +49,13 @@ The additive SQL migration is in `db/migrations/001_edu_core.sql`. It intentiona
 
 ## Production gates
 
-The education schema is additive and is not yet applied to any database. No new teacher route should be exposed until the server-side identity adapter and tenant-scoped persistence layer are implemented and tested. A UI-only role check is never sufficient authorization.
+The education schema is additive and is not yet applied to any database. The teacher routes are present on this development branch but remain fail-closed. Do not enable them for production school users until the verified identity adapter, school membership data, migration and tenant-scoped persistence layer are configured and tested. A UI-only role check is never sufficient authorization.
 
 ## Teacher workbench implementation (added on this branch)
 
 - `app/edu/teacher/page.tsx`: teacher-facing entry page.
 - `components/edu/TeacherCourseWorkbench.tsx`: course brief form and teacher review preview.
-- `app/api/edu/outline/route.ts`: server-side outline generation endpoint. It uses the existing OpenAI-compatible ecosystem via the repository's installed `openai` SDK package, with school-managed environment configuration:
+- `app/api/edu/outline/route.ts`: server-side outline generation endpoint. It uses the installed `openai` SDK with school-managed environment configuration:
   - `EDU_LLM_BASE_URL`
   - `EDU_LLM_API_KEY`
   - `EDU_LLM_MODEL`
