@@ -237,9 +237,9 @@ async function withEduStudentAssetReadGate(
   }
   if (principal.kind !== 'user' || principal.assurance !== 'verified') return store;
 
-  let identity;
+  let isEduStudent = false;
   try {
-    identity = await queryable.query(
+    const identity = await queryable.query<{ is_edu_student: boolean }>(
       [
         'SELECT EXISTS (',
         '  SELECT 1',
@@ -254,6 +254,7 @@ async function withEduStudentAssetReadGate(
       ].join('\n'),
       [principal.ownerId],
     );
+    isEduStudent = identity.rows[0]?.is_edu_student === true;
   } catch (error) {
     // Before migrations 001–004 no trusted Edu identity exists, so the
     // existing OpenMAIC asset behavior remains unchanged. Other DB errors
@@ -262,12 +263,12 @@ async function withEduStudentAssetReadGate(
     if (code === '42P01' || code === '42703') return store;
     throw error;
   }
-  if (identity.rows[0]?.is_edu_student !== true) return store;
+  if (!isEduStudent) return store;
 
   async function mayRead(ref: string): Promise<boolean> {
     // A user with both student and staff memberships may still read assets
     // in their own partition.
-    const ownership = await queryable.query(
+    const ownership = await queryable.query<{ principal: string }>(
       'SELECT principal FROM asset_entries WHERE id = $1 LIMIT 1',
       [ref],
     );
