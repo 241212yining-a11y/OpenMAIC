@@ -229,3 +229,15 @@ The repository currently contains the opt-in code and schema, but this session d
 - This analytics slice is based on quiz learning records only. It does not claim to measure attendance, slide engagement, discussion quality, classroom participation or mastery of individual knowledge points.
 - Knowledge-point analytics and spaced-practice recommendations require teacher-approved knowledge-point tags on course questions and a separate practice-event record model. They are intentionally not inferred from question wording or generated automatically in this phase.
 - No live database migration, build, typecheck, automated test or school-account end-to-end test was executed during this GitHub-only change. Migrations 001-008 and the verified school identity integration remain deployment prerequisites.
+
+
+## Precise Learning paper analysis integration foundation
+
+- Added `lib/server/edu/precise-learning-client.ts`, a server-only client for the signed Precise Learning API. It implements HMAC-SHA256 request signing, image registration/deletion, streamed paper-analysis SSE consumption, and paper completion-status lookup.
+- Added server-only environment placeholders to `.env.example`: `PRECISE_LEARNING_BASE_URL`, `PRECISE_LEARNING_APP_ID`, and `PRECISE_LEARNING_APP_SECRET`. The default URL points to the vendor test environment. Real credentials must be supplied by the deployment secret manager; never commit them or expose them through `NEXT_PUBLIC_*`.
+- The adapter enables step grading by default for the image and paper-analysis requests. Per the vendor contract, the step-grading chain is intended for written solutions (calculation, geometry proof/derivation and application questions); objective question types remain on the vendor's normal grading path.
+- The adapter deliberately does not send a student identifier to the vendor. The school platform must continue to derive student identity from the verified school principal and its trusted membership mapping. A later tenant-scoped job layer may associate the vendor paper/session with the internal student membership without treating a client-supplied ID as identity.
+- This is an integration foundation, not a completed teacher workflow. No upload/storage route, tenant-scoped paper-job table, teacher UI, event persistence/replay, final-score approval bridge, or vendor connectivity test has been added yet. The next implementation slice must add those pieces before schools can use the capability end to end.
+- The vendor's SSE stream is parsed by blank-line-delimited frames and JSON `data:` payloads; the parser does not assume that HTTP chunks align with SSE events. A durable job/event store and reconnect behavior remain to be implemented at the Edu API boundary.
+- The app ID and secret pasted into the conversation are not embedded in the repository. Rotate the exposed secret before configuring the deployment.
+- No live API call, database migration, build, lint, or automated test has been run for this integration foundation.
