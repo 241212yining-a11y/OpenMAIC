@@ -2,7 +2,7 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
-import { clearSessionCookie, getEduPool, hashSessionToken } from '@/lib/server/edu/managed-accounts';
+import { clearSessionCookie, getEduPool, hashSessionToken, sameOriginRequest } from '@/lib/server/edu/managed-accounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,6 +17,7 @@ function readSessionToken(request: Request): string | null {
 }
 
 export async function POST(request: Request) {
+  if (!sameOriginRequest(request)) return new Response('Forbidden', { status: 403 });
   return withRequestOwner(request, async (principal, responseHeaders) => {
     const token = readSessionToken(request);
     if (token && principal.kind === 'user' && principal.assurance === 'verified') {
