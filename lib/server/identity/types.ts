@@ -181,6 +181,14 @@ export interface OwnerAuthMethod {
    */
   authenticateFromContext?(): Promise<OwnerAuthMethodResult>;
   /**
+   * Whether a verified principal from this method may automatically claim the
+   * anonymous browser owner cookie presented alongside its credential. The
+   * default is true for the existing account-claim workflow. Tenant-managed
+   * school accounts can set this to false to prevent shared-device account
+   * switching from importing another person's anonymous workspace.
+   */
+  readonly acceptsAnonymousClaim?: boolean;
+  /**
    * Describe an owner id this method minted, for work that holds only the
    * stored id (an agent run, a claim). Answer `undefined` for an id it does
    * not recognize; the first method with an answer wins. Without any answer,
