@@ -175,13 +175,7 @@ export async function POST(request: Request, { params }: Params) {
         );
 
         if (inserted.rowCount === 1) {
-          const attemptRow = await client.query<{ id: string }>(
-            `SELECT id FROM edu_student_quiz_attempts
-              WHERE organization_id=$1 AND student_membership_id=$2
-                AND stage_id=$3 AND scene_id=$4 AND attempt_id=$5`,
-            [access.organizationId, student.id, stageId, scene.id, parsed.data.attemptId],
-          );
-          const attemptRecordId = attemptRow.rows[0]?.id;
+          const attemptRecordId = inserted.rows[0]?.id as string | undefined;
           if (!attemptRecordId) throw new Error('Quiz attempt insert did not return its record');
           const reviewStatus = shortAnswerQuestions.length > 0 ? 'pending' : 'not_required';
           await client.query(
