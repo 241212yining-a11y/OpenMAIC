@@ -243,7 +243,8 @@ async function withEduAssetReadGate(
     return store;
   }
 
-  async function mayRead(ref: string): Promise<boolean> {
+  type ReadDecision = 'legacy' | 'allowed' | 'denied';
+  async function readDecision(ref: string): Promise<ReadDecision> {
     let stageIds: string[];
     try {
       const references = await queryable.query<{ stage_id: string }>(
@@ -269,28 +270,39 @@ async function withEduAssetReadGate(
       const missingEduLinkSchema =
         (code === '42P01' && message.includes('edu_courses')) ||
         (code === '42703' && message.includes('native_stage_id'));
-      if (missingEduLinkSchema) return true;
+      if (missingEduLinkSchema) return 'legacy';
       throw error;
     }
-    if (stageIds.length === 0) return true;
+    if (stageIds.length === 0) return 'legacy';
 
     for (const stageId of stageIds) {
       const access = await resolveEduStageStudentAccess(principal, stageId);
-      if (access?.allowed && access.ownerId) return true;
+      if (access?.allowed && access.ownerId) return 'allowed';
     }
-    return false;
+    return 'denied';
   }
 
   const gated: AssetStore = {
     ...store,
-    identify: async (assetPrincipal, ref) =>
-      (await mayRead(ref)) ? store.identify(assetPrincipal, ref) : null,
-    resolve: async (assetPrincipal, ref) =>
-      (await mayRead(ref)) ? store.resolve(assetPrincipal, ref) : null,
+    identify: async (assetPrincipal, ref) => {
+      const decision = await readDecision(ref);
+      return decision === 'denied' ? null : store.identify(assetPrincipal, ref);
+    },
+    resolve: async (assetPrincipal, ref) => {
+      const decision = await readDecision(ref);
+      return decision === 'denied' ? null : store.resolve(assetPrincipal, ref);
+    },
   };
   if (store.resolveIndirect) {
-    gated.resolveIndirect = async (assetPrincipal, ref, readRequest) =>
-      (await mayRead(ref)) ? store.resolveIndirect!(assetPrincipal, ref, readRequest) : null;
+    gated.resolveIndirect = async (assetPrincipal, ref, readRequest) => {
+      const decision = await readDecision(ref);
+      if (decision === 'denied') return null;
+      // Signed URLs become independent bearer capabilities until expiry. For
+      // Edu assets force the handler back to its direct, no-store byte response
+      // so every new media read rechecks current class publication.
+      if (decision === 'allowed') return undefined;
+      return store.resolveIndirect!(assetPrincipal, ref, readRequest);
+    };
   }
   return gated;
 }
