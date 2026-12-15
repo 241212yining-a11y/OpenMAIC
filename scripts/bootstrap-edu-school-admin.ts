@@ -30,8 +30,6 @@ async function main() {
   const membershipId = randomUUID();
   const accountId = randomUUID();
   const normalized = username.toLowerCase();
-  const upstreamUserId = `edu-managed:${organizationId}:${accountId}`;
-  const issuer = `urn:openmaic-edu:managed:${organizationId}`;
   const pool = new Pool({ connectionString: databaseUrl, max: 1 });
 
   try {
@@ -41,6 +39,8 @@ async function main() {
     );
     if (school.rows.length !== 1) throw new Error('The active school code was not found or is ambiguous');
     const orgId = school.rows[0].id;
+    const upstreamUserId = `edu-managed:${orgId}:${accountId}`;
+    const issuer = `urn:openmaic-edu:managed:${orgId}`;
     const existing = await pool.query(
       `SELECT 1 FROM edu_memberships
         WHERE organization_id = $1 AND role = 'school_admin' AND status = 'active'
