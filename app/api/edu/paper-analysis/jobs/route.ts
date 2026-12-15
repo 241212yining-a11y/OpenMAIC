@@ -23,7 +23,7 @@ const requestSchema = z.object({
   enableAnalysis: z.boolean().default(true),
 });
 
-type TeacherMembership = { id: string; organization_id: string; role: 'teacher' | 'school_admin' };
+type TeacherMembership = { id: string; organization_id: string; role: 'teacher' };
 
 async function resolveTeacher(principal: OwnerPrincipal): Promise<TeacherMembership | null> {
   if (principal.kind !== 'user' || principal.assurance !== 'verified') return null;
@@ -33,7 +33,7 @@ async function resolveTeacher(principal: OwnerPrincipal): Promise<TeacherMembers
        JOIN edu_organizations o ON o.id = m.organization_id AND o.status = 'active'
       WHERE m.upstream_user_id = $1
         AND m.status = 'active'
-        AND m.role IN ('teacher', 'school_admin')
+        AND m.role = 'teacher'
       ORDER BY m.created_at ASC
       LIMIT 2`,
     [principal.ownerId],
