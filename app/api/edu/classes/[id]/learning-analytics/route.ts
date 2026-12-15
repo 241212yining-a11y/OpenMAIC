@@ -55,7 +55,8 @@ export async function GET(request: Request, { params }: Params) {
                   COUNT(*) FILTER (WHERE lr.review_status='pending')::int AS "pendingReviewCount",
                   COUNT(*) FILTER (WHERE lr.final_total IS NOT NULL AND lr.final_total>0)::int AS "gradedCount",
                   ROUND(AVG(lr.final_earned / NULLIF(lr.final_total,0)) * 100,1) AS "averagePercent",
-                  COUNT(DISTINCT lr.student_membership_id)::int AS "activeStudentCount"
+                  (SELECT COUNT(*)::int FROM edu_class_members cm
+                    WHERE cm.organization_id=$1 AND cm.class_id=$2 AND cm.member_type='student') AS "activeStudentCount"
              FROM edu_student_learning_records lr
             WHERE lr.organization_id=$1 AND lr.class_id=$2`,
           [school.organization_id,classId]),
