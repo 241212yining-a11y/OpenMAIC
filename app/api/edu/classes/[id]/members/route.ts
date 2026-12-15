@@ -159,7 +159,7 @@ export async function POST(request: Request, { params }: Params) {
                    )
                  )
             )`,
-          [school.organization_id, id, parsed.data.membershipId],
+          [school.organization_id, id, parsed.data.membershipId, parsed.data.memberType],
         );
         if (existing.rowCount === 0) {
           return ownerApiError('MEMBER_NOT_FOUND', 404, '找不到该学校中对应类型的有效成员，或学生身份尚未通过学校可信身份系统核验', responseHeaders);
