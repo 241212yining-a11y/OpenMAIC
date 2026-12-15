@@ -205,3 +205,16 @@ The repository currently contains the opt-in code and schema, but this session d
 - `StudentClassroomViewer` now renders single-choice, multiple-choice and short-answer inputs, submits them to the Edu endpoint and displays objective scores. Students may start a distinct retry after a submission.
 - The teacher-facing review queue, manual short-answer grading, progress dashboards, learning analytics, answer-retention policy and deletion/export workflows remain future work.
 - No migration, build, typecheck, automated test or live school end-to-end request was run in this GitHub-only session. Keep managed authentication disabled until migrations 001-007, server secrets, bootstrap and the full security/test gates are completed.
+
+
+## Teacher quiz review and connected learning records
+
+- Migration `008_edu_teacher_review_learning_records.sql` adds teacher review status and final-score fields to quiz attempts and creates tenant-scoped `edu_student_learning_records`. Apply after 001-007.
+- Student quiz submission now writes a learning record in the same database transaction as the attempt. Objective-only quizzes receive a final score immediately with review status `not_required`; attempts containing short-answer questions remain `pending` with final score fields NULL.
+- `GET /api/edu/classes/[id]/quiz-attempts` returns submissions only to a verified school teacher assigned to that class or a school administrator in the same tenant. Question text is resolved from the private course owner's stage document; answer keys are not included.
+- `POST /api/edu/quiz-attempts/[attemptId]/review` accepts per-short-answer scores and teacher feedback. It resolves the teacher from the verified principal, verifies class teaching authority, loads the private course document server-side, validates every score against the persisted question points, and rejects attempts already reviewed.
+- Manual review updates the attempt and its learning record in one transaction. The final score combines objective and teacher-awarded short-answer points; only after review are final score fields populated. The attempt retains objective results separately.
+- `components/edu/TeacherQuizReviewCenter.tsx` is mounted in `/edu/teacher`. It supports class selection, pending-review counts, student answer inspection, per-question scoring, teacher feedback and refresh.
+- Teacher review is intentionally one-shot in this phase: a reviewed attempt cannot be silently overwritten. A future audited correction workflow must preserve the previous score, reviewer and reason.
+- Learning records currently cover quiz activity only. Attendance, slide engagement, discussion participation, spaced-practice events, class-level mastery analytics and student/parent progress views are future work.
+- No database migration, build, typecheck, automated test or live school end-to-end review was executed in this GitHub-only session. Do not enable production use until migrations 001-008 and security/test gates are completed.
