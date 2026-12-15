@@ -149,3 +149,16 @@ The education SQL migration must be applied before enabling this endpoint. The e
 - Reset never reveals the current password. It issues a one-time temporary credential or provider-managed reset challenge, requires password change at next login, and revokes existing sessions/refresh tokens where supported.
 - Every reset is audited with actor, target account, tenant, timestamp and outcome; plaintext passwords, reset tokens and credential hashes must never enter audit logs.
 - This is a confirmed product/security requirement, not an implemented account feature. The host authentication provider and server-side provisioning adapter must be selected and integrated before account creation or password reset can be enabled.
+
+
+## Managed account implementation (current development slice)
+
+- Migration `005_edu_managed_accounts.sql` adds school-scoped credential accounts, opaque session-token hashes and a secret-free account audit table. It extends trusted identity provenance with `school_managed`; usernames are not identity subjects.
+- `lib/server/identity/host/edu-managed-auth.ts` adapts the managed session cookie to OpenMAIC's existing `OwnerAuthMethod` boundary. It derives a verified principal from an active database session and active school membership. Accounts owing their first password change are restricted to the password-change/session endpoints.
+- `instrumentation.ts` registers this method only when `EDU_MANAGED_AUTH_ENABLED=true`. Configure `EDU_AUTH_PEPPER` as a server-only secret of at least 32 characters before enabling it. Keep the flag off until migrations 001–005 are applied.
+- `lib/server/edu/managed-accounts.ts` implements scrypt password hashing, random temporary passwords, opaque session tokens, same-origin checks and school-admin resolution.
+- Added `POST /api/edu/auth/login`, `GET /api/edu/auth/me`, `POST /api/edu/auth/change-password` and `POST /api/edu/auth/logout`.
+- Added `GET/POST /api/edu/admin/accounts`, `POST /api/edu/admin/accounts/[id]/reset-password` and `POST /api/edu/admin/accounts/[id]/status`. All admin operations derive the school from the verified session and scope queries to that tenant. Only school admins can create teacher/student accounts or reset/disable accounts.
+- Login uses school code + username + password, a short-lived HttpOnly SameSite=Lax session cookie, per-account failed-login lockout and active organization/membership checks. Temporary passwords are shown once to the authorized administrator with `Cache-Control: no-store`; they are excluded from logs and audit metadata. Passwords require at least 12 characters after first login.
+- Password reset revokes all existing sessions and forces a password change. Disabling an account revokes sessions and deletes its class memberships; re-enabling does not restore those memberships.
+- The first school administrator bootstrap, administrator UI, tests, migration execution, build/typecheck and live authentication verification are not yet complete. Do not enable the feature flag in production until those gates are completed.
