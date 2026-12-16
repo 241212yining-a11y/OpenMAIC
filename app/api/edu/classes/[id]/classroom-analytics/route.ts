@@ -58,7 +58,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
           [actor.organization_id,classId,studentMembershipId]);
         if(!student.rows[0])return ownerNotFound(headers);
       }
-      const values:unknown[]=[actor.organization_id,classId];
+      const values:string[]=[actor.organization_id,classId];
       const filters:string[]=[];
       if(courseId){values.push(courseId);filters.push(`s.course_id=${values.length}`);}
       if(studentMembershipId){values.push(studentMembershipId);filters.push(`s.student_membership_id=${values.length}`);}
@@ -67,7 +67,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
       if(dateTo){values.push(dateTo);filters.push(`s.started_at < (${values.length}::date + interval '1 day')`);}
       const filter=filters.length?' AND '+filters.join(' AND '):'';
       const correctParam='
-      const [sessions,pages,students,questions]=await Promise.all([
+      const [sessions,pages,students,questions,studentOptions]=await Promise.all([
         pool.query(
           'SELECT s.id AS "learningSessionId",s.course_id AS "courseId",s.student_membership_id AS "studentMembershipId",c.title AS "courseTitle",m.display_name AS "studentName",s.status,s.started_at AS "startedAt",s.completed_at AS "completedAt",s.total_duration_seconds AS "totalDurationSeconds",(SELECT COUNT(*)::int FROM edu_student_scene_progress p WHERE p.organization_id=s.organization_id AND p.learning_session_id=s.id) AS "visitedPageCount" FROM edu_student_course_learning_sessions s JOIN edu_courses c ON c.organization_id=s.organization_id AND c.id=s.course_id JOIN edu_memberships m ON m.organization_id=s.organization_id AND m.id=s.student_membership_id WHERE s.organization_id=$1 AND s.class_id=$2'+filter+' ORDER BY s.started_at DESC LIMIT 500',values),
         pool.query(
@@ -78,9 +78,20 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
           "SELECT a.scene_id AS \\"sceneId\\",answer.key AS \\"questionId\\",COUNT(*)::int AS \\"attemptCount\\",COUNT(q.status)::int AS \\"gradedCount\\",COUNT(*) FILTER(WHERE q.status="+correctParam+")::int AS \\"correctCount\\",ROUND(COUNT(*) FILTER(WHERE q.status="+correctParam+")::numeric*100/NULLIF(COUNT(q.status),0),1) AS \\"accuracyPercent\\" FROM edu_student_quiz_attempts a JOIN edu_student_course_learning_sessions s ON s.organization_id=a.organization_id AND s.id=a.learning_session_id CROSS JOIN LATERAL jsonb_each(a.answers) answer LEFT JOIN LATERAL jsonb_to_recordset(a.objective_results) AS q(\\"questionId\\" text,status text) ON q.\\"questionId\\"=answer.key WHERE a.organization_id=$1 AND a.class_id=$2"+filter+" GROUP BY a.scene_id,answer.key ORDER BY a.scene_id,answer.key LIMIT 1000",
 
           [...values,'correct']),
+        pool.query(
+          `SELECT m.id AS "studentMembershipId",m.display_name AS "studentName"
+             FROM edu_class_members cm JOIN edu_memberships m
+               ON m.organization_id=cm.organization_id AND m.id=cm.membership_id
+            WHERE cm.organization_id=$1 AND cm.class_id=$2 AND cm.member_type='student'
+              AND m.role='student' AND m.status='active'
+              AND m.identity_source IN ('school_sso','school_sis','school_managed')
+              AND m.identity_issuer IS NOT NULL AND m.identity_subject IS NOT NULL
+              AND m.identity_verified_at IS NOT NULL
+            ORDER BY m.display_name LIMIT 500`,
+          [actor.organization_id,classId]),
 
       ]);
-      const response=withOwnerResponseHeaders(apiSuccess({sessions:sessions.rows,pageSummary:pages.rows,studentPages:students.rows,questionStats:questions.rows}),headers);
+      const response=withOwnerResponseHeaders(apiSuccess({sessions:sessions.rows,pageSummary:pages.rows,studentPages:students.rows,questionStats:questions.rows,studentOptions:studentOptions.rows}),headers);
       response.headers.set('Cache-Control','private, no-store');
       return response;
     }catch(error){
