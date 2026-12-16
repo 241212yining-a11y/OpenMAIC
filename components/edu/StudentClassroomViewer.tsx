@@ -246,7 +246,10 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
     const refreshStatus = async () => {
       try {
         const response = await fetch('/api/edu/classroom/' + encodeURIComponent(stageId) + '/live-session', { cache: 'no-store' });
-        if (!response.ok) return;
+        if (!response.ok) {
+          if ([401,403,404].includes(response.status) && active) setLiveSession(null);
+          return;
+        }
         const body = await response.json();
         if (active) setLiveSession((body.session ?? body.data?.session ?? null) as LiveClassroomStatus | null);
       } catch { /* Keep the last known status during transient network errors. */ }
