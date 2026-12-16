@@ -22,7 +22,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
   const [requireQuizCompletion,setRequireQuizCompletion]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const [analytics,setAnalytics]=useState<{pageSummary:Array<{sceneId:string;sceneTitle:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;sceneTitle:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;lastEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;correctCount:number;accuracyPercent:number}>}|null>(null);
+  const [analytics,setAnalytics]=useState<{pageSummary:Array<{sceneId:string;sceneTitle:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;sceneTitle:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;lastEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;gradedCount:number;correctCount:number;accuracyPercent:number|null}>}|null>(null);
   const [analyticsCourseId,setAnalyticsCourseId]=useState('');
   const load=useCallback(async()=>{
     const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/classroom-sessions',{cache:'no-store'});
@@ -92,7 +92,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
           </div>)}
         </div>
         <div><p className="mb-2 text-xs font-semibold">测验答题统计</p>
-          {analytics.questionStats.length?analytics.questionStats.map(q=><p key={q.sceneId+q.questionId} className="border-b border-border py-2 text-xs">页面 {q.sceneId} · 题目 {q.questionId}：{q.attemptCount} 次作答，正确 {q.correctCount} 次，正确率 {q.accuracyPercent??0}%</p>):<p className="text-xs text-muted-foreground">暂无客观题作答统计。</p>}
+          {analytics.questionStats.length?analytics.questionStats.map(q=><p key={q.sceneId+q.questionId} className="border-b border-border py-2 text-xs">页面 {q.sceneId} · 题目 {q.questionId}：{q.attemptCount} 次作答，已客观评分 {q.gradedCount} 次，正确 {q.correctCount} 次，{q.gradedCount>0?'正确率 '+q.accuracyPercent+'%':'等待教师评阅或主观题评分'}</p>):<p className="text-xs text-muted-foreground">暂无客观题作答统计。</p>}
         </div>
         <div><p className="mb-2 text-xs font-semibold">学生页面学习明细</p>
           <div className="max-h-72 overflow-auto">
