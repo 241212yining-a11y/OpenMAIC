@@ -18,10 +18,17 @@ type PathReport = {
   nodes: Node[];
   prerequisiteGaps: Array<{ nodeId: string; nodeCode: string; nodeName: string; targetNodeName: string; reason: string }>;
   reviewCandidates: Array<{ nodeId: string; nodeCode: string; nodeName: string; scoreRate: number | string; scoredCount: number; answeredCount: number; sampleNote: string }>;
+  spacedPracticeCandidates: Array<{nodeId:string;nodeCode:string;nodeName:string;intervalDays:number;lastEvidenceAt:string;latestScoreRate:number|null;latestIsCorrect:boolean|null;rationale:string}>;
   recommendedSequence: Array<{ nodeId: string; nodeCode: string; nodeName: string; stepType: 'prerequisite_check' | 'review_candidate'; reason: string; scoreRate?: number | string | null }>;
   summary: { verifiedEvidenceCount: number; answeredCount: number; nodesWithEvidence: number; lastActivityAt: string | null };
   methodology: Record<string,string>;
 };
+
+function localDateAfter(days:number) {
+  const date=new Date();date.setDate(date.getDate()+days);
+  const year=date.getFullYear(),month=String(date.getMonth()+1).padStart(2,'0'),day=String(date.getDate()).padStart(2,'0');
+  return year+'-'+month+'-'+day;
+}
 
 function pct(value: number | string | null | undefined) {
   if (value === null || value === undefined) return '暂无有效样本';
@@ -115,7 +122,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
       const items=report.recommendedSequence.map(step=>({
         nodeId:step.nodeId,
         activityType:step.stepType==='prerequisite_check'?'prerequisite_diagnostic':'targeted_review',
-        plannedFor:planDate||null,
+        plannedFor:report.spacedPracticeCandidates.find(candidate=>candidate.nodeId===step.nodeId)?localDateAfter(report.spacedPracticeCandidates.find(candidate=>candidate.nodeId===step.nodeId)!.intervalDays):(planDate||null),
         teacherNote:step.reason,
         studentNote:studentTaskNote,
       }));
@@ -164,6 +171,13 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
             <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium">{step.nodeName}</span><span className="rounded bg-background px-2 py-0.5 text-[10px] text-muted-foreground">{step.stepType==='prerequisite_check'?'前置知识诊断':'复习候选'}</span>{step.scoreRate!==undefined?<span className="text-xs tabular-nums text-muted-foreground">得分率 {pct(step.scoreRate)}</span>:null}</div><p className="mt-1 text-xs text-muted-foreground">{step.nodeCode} · {step.reason}</p></div>
           </li>)}</ol>:<p className="py-4 text-sm text-muted-foreground">当前没有足够的教师确认得分证据生成顺序。可先安排课堂观察或测验。</p>}
         </div>
+        <div className="mt-5 rounded-lg border border-border p-3">
+          <h4 className="font-medium">间隔复习建议（教师审核）</h4>
+          <p className="mt-1 text-xs text-muted-foreground">只依据每个知识点最近一条教师确认的证据提出下一次复习间隔。建议日期将写入教师计划，仍需教师确认并正式发布。</p>
+          {report.spacedPracticeCandidates.length?<div className="mt-3 space-y-2">{report.spacedPracticeCandidates.map(item=><div key={item.nodeId} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-muted/30 p-3"><div className="min-w-0"><p className="text-sm font-medium">{item.nodeName} <span className="text-xs font-normal text-muted-foreground">{item.nodeCode}</span></p><p className="mt-1 text-xs text-muted-foreground">{item.rationale}</p><p className="mt-1 text-xs text-muted-foreground">最近证据：{new Date(item.lastEvidenceAt).toLocaleString()} · 最近得分率：{item.latestScoreRate===null?'未记录':item.latestScoreRate+'%'}</p></div><span className="shrink-0 rounded-md border border-border bg-background px-2 py-1 text-xs">建议 {item.intervalDays} 天后</span></div>)}</div>:<p className="py-3 text-xs text-muted-foreground">目前没有可用于间隔建议的教师确认学习证据。请先通过测验、作业批阅或课堂观察形成正式证据。</p>}
+          <p className="mt-2 text-[11px] text-muted-foreground">当前采用透明的保守规则：错误或得分率低于60%为1天；60%至80%为3天；其余为7天。它是教师排程参考，不是经个体校准的掌握预测。</p>
+        </div>
+
         <div className="mt-5 rounded-lg border border-border p-3">
           <h4 className="font-medium">保存为教师个性化复习计划</h4>
           <p className="mt-1 text-xs text-muted-foreground">将上方建议学习顺序转成班级私有的教师计划；保存前可修改标题、日期和教学备注。系统不会自动向学生派发任务。</p>
