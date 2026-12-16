@@ -9,6 +9,8 @@ type Node = {
   correctRate: number | string | null; scoreRate: number | string | null;
   lastEvidenceAt: string | null;
 };
+type LearningError = {id:string;nodeName:string;nodeCode:string;earnedScore:string|null;totalScore:string|null;isCorrect:boolean|null;occurredAt:string;questionStem:string|null;errorTypeReviewStatus:string;errorTypeName:string|null};
+type ErrorTag = {id:string;code:string;name:string;description:string|null};
 type PathReport = {
   student: { id: string; studentName: string | null };
   textbookEdition: { subjectName: string; gradeName: string; editionName: string; volumeName: string };
@@ -38,6 +40,10 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
   const [savingPlan,setSavingPlan] = useState(false);
   const [planMessage,setPlanMessage] = useState('');
   const [plans,setPlans] = useState<Array<{id:string;title:string;status:string;items:Array<{nodeName:string;activityType:string;plannedFor:string|null;status:string}>}>>([]);
+  const [learningErrors,setLearningErrors] = useState<LearningError[]>([]);
+  const [errorTags,setErrorTags] = useState<ErrorTag[]>([]);
+  const [errorSelections,setErrorSelections] = useState<Record<string,string>>({});
+  const [errorSaving,setErrorSaving] = useState('');
 
   useEffect(()=>{
     let active=true;
@@ -75,6 +81,30 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
       .catch(e=>{if(active)setPlanMessage(e instanceof Error?e.message:'读取学习计划失败');});
     return ()=>{active=false;};
   },[classId,studentId]);
+
+
+  useEffect(()=>{
+    let active=true;setLearningErrors([]);setErrorTags([]);setErrorSelections({});
+    if(!classId||!studentId||!editionId)return;
+    const qs=new URLSearchParams({studentMembershipId:studentId,textbookEditionId:editionId});
+    void fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/learning-errors?'+qs.toString(),{cache:'no-store'})
+      .then(async r=>{const p=await r.json();if(!r.ok)throw new Error(p?.error?.message||'读取错因证据失败');return p.data??p;})
+      .then(d=>{if(active){setLearningErrors(d.evidence??[]);setErrorTags(d.errorTags??[]);}})
+      .catch(e=>{if(active)setPlanMessage(e instanceof Error?e.message:'读取错因证据失败');});
+    return ()=>{active=false;};
+  },[classId,studentId,editionId]);
+
+  async function saveErrorType(evidenceId:string,decision:'confirm'|'reject'){
+    setErrorSaving(evidenceId);
+    try{
+      const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/learning-errors',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({evidenceId,errorTypeTagId:decision==='confirm'?(errorSelections[evidenceId]||null):null,decision})});
+      const payload=await response.json();if(!response.ok)throw new Error(payload?.error?.message||'保存错因确认失败');
+      const qs=new URLSearchParams({studentMembershipId:studentId,textbookEditionId:editionId});
+      const refreshed=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/learning-errors?'+qs.toString(),{cache:'no-store'});
+      const data=await refreshed.json();if(refreshed.ok){setLearningErrors(data.data?.evidence??data.evidence??[]);setErrorTags(data.data?.errorTags??data.errorTags??[]);}
+    }catch(e){setPlanMessage(e instanceof Error?e.message:'保存错因确认失败');}
+    finally{setErrorSaving('');}
+  }
 
   async function createPlan(){
     if(!report||!studentId||!courseId||!report.recommendedSequence.length)return;
@@ -141,6 +171,26 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" onClick={createPlan} disabled={savingPlan||!courseId||!report.recommendedSequence.length} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{savingPlan?'正在保存…':'教师确认并保存学习计划'}</button>{!courseId?<span className="text-xs text-muted-foreground">缺少已发布课程关联，暂不能保存。</span>:null}</div>
           {planMessage?<p role="status" className="mt-2 text-xs text-muted-foreground">{planMessage}</p>:null}
+        </div>
+
+        <div className="mt-5 rounded-lg border border-border p-3">
+          <h4 className="font-medium">学生错因确认</h4>
+          <p className="mt-1 text-xs text-muted-foreground">只列出教师确认的错误或部分得分证据。题目标签不会自动成为学生错因；教师选择统一错因标签后才进入正式统计。</p>
+          {learningErrors.length?<div className="mt-3 space-y-3">{learningErrors.map(item=><div key={item.id} className="rounded-lg bg-muted/30 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">{item.nodeName}</span><span className="text-xs text-muted-foreground">{item.isCorrect===false?'客观题判错':'部分得分'}</span></div>
+            {item.questionStem?<p className="mt-1 text-xs text-muted-foreground">题目：{item.questionStem}</p>:null}
+            <p className="mt-1 text-xs text-muted-foreground">{item.nodeCode} · {item.earnedScore??'—'} / {item.totalScore??'—'} 分 · {new Date(item.occurredAt).toLocaleString()}</p>
+            {item.errorTypeReviewStatus==='teacher_verified'?<p className="mt-2 text-xs font-medium">已确认错因：{item.errorTypeName}</p>:
+              item.errorTypeReviewStatus==='rejected'?<p className="mt-2 text-xs text-muted-foreground">教师已否决错因归类</p>:
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <select value={errorSelections[item.id]??''} onChange={e=>setErrorSelections(prev=>({...prev,[item.id]:e.target.value}))} className="min-w-48 rounded-lg border border-border bg-background px-3 py-2 text-xs">
+                  <option value="">选择统一错因标签</option>{errorTags.map(tag=><option key={tag.id} value={tag.id}>{tag.name}（{tag.code}）</option>)}
+                </select>
+                <button type="button" disabled={!errorSelections[item.id]||errorSaving===item.id} onClick={()=>saveErrorType(item.id,'confirm')} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50">{errorSaving===item.id?'保存中…':'教师确认错因'}</button>
+                <button type="button" disabled={errorSaving===item.id} onClick={()=>saveErrorType(item.id,'reject')} className="rounded-lg border border-border px-3 py-2 text-xs disabled:opacity-50">不适用</button>
+              </div>}
+          </div>)}</div>:<p className="py-3 text-xs text-muted-foreground">目前没有符合条件的教师确认错误或部分得分证据。</p>}
+          {!errorTags.length?<p className="mt-2 text-xs text-muted-foreground">尚未配置并启用统一错因标签字典，需由平台目录管理员维护后才能进行错因归类。</p>:null}
         </div>
         <div className="mt-5 rounded-lg border border-border p-3">
           <h4 className="font-medium">已保存的个性化计划</h4>
