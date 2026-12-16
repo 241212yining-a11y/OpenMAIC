@@ -454,3 +454,11 @@ Deployment requirements:
 - A published course cannot be removed from the class assignment UI until publication is revoked. Revoking publication calls the existing publication endpoint; removing an assignment calls the existing class-course endpoint.
 - AI capabilities are now treated as optional extension points. The current server-side provider configuration and AI draft endpoints remain available behind their existing server-side authorization, but this application slice does not add new model calls, does not make AI mandatory for course/assessment/task workflows, and does not auto-publish generated content.
 - This UI change uses existing migrations 001–006; it adds no schema migration. Apply the required migrations before use. No live database, build, typecheck, lint, browser or end-to-end test was executed in this GitHub-only editing session.
+
+## Course review and class publication controls
+
+- `GET /api/edu/courses` now returns the caller's school role and a server-computed `isOwnedByMe` flag per course. The ownership flag is presentation data only; the approval endpoint still independently derives and enforces the actor's verified membership and role.
+- `components/edu/SchoolCourseLibrary.tsx` now exposes the existing lifecycle transitions: the owning teacher submits a draft for review; a school administrator approves or returns a pending course. The UI does not allow a teacher to approve their own course.
+- `components/edu/ClassManagement.tsx` provides the next lifecycle step: assign an approved school course to a class and explicitly publish it to that class, or revoke publication. The server continues to enforce tenant, class membership, course ownership, approval and private native-stage invariants.
+- Student access therefore requires all of the following: trusted student session, active school membership, active class membership, class-course assignment, approved course and explicit class publication. Assignment by itself does not grant access.
+- These controls use existing migrations 001–006 and add no database schema. No live database or browser flow was exercised; role and tenant authorization remain server-enforced and must be verified in deployment tests before real-student rollout.
