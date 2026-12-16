@@ -347,3 +347,14 @@ Product requirement: learning analytics must be organized by the actual Chinese 
 - Replaced free-form comma-separated taxonomy-code entry with controls sourced from active canonical tags. Question type is a single-choice dimension; ability, difficulty, cognitive level, error type, teaching activity and assessment method are selectable from their corresponding dictionary groups.
 - This remains a teacher-confirmed mapping workflow. No AI/vendor suggestion is promoted to verified evidence without explicit teacher action.
 - No build, typecheck, lint, database migration, automated test or browser end-to-end validation was run in this GitHub-only change.
+
+
+## AI-assisted assessment taxonomy suggestions (teacher approval required)
+
+- Added `POST /api/edu/courses/[id]/assessment-items/suggest`. It requires a verified school teacher/admin principal, a unique active school membership, course edit access, and a textbook edition pinned to the requested course version.
+- The server supplies the model only active knowledge-point/skill/competency nodes from that exact textbook edition and active canonical taxonomy tags. The model is instructed to choose only from those candidates; returned node IDs/tag codes, uniqueness, and mapping weights summing to 1 are validated server-side.
+- The endpoint returns a non-persisted suggestion payload with rationale, confidence and teacher review notes. It does not create assessment items, verified mappings, taxonomy tags, or learning evidence.
+- Teacher UI can preview the suggestion and explicitly copy it into the editable form. The existing teacher-confirmed save action remains the only path to verified mappings and evidence eligibility.
+- AI output remains a recommendation, not a mastery judgment. Confidence values are model estimates and must not be interpreted as calibrated probabilities.
+- Requires the existing `EDU_LLM_API_KEY`, `EDU_LLM_BASE_URL`, and `EDU_LLM_MODEL` server environment variables. No new database migration is required.
+- Build/typecheck/lint, database migration and live model/browser integration tests were not run in this GitHub-only change.
