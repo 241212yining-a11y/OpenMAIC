@@ -8,6 +8,7 @@ type Node={id:string;code:string;name:string;type:string};
 type Edition={id:string;courseVersionId:string|null;versionNumber:number|null;subjectName:string;gradeName:string;editionName:string;publisherName:string;textbookName:string;volumeName:string;nodes:Node[]};
 type Tag={code:string;type:string;name:string};
 type Mapping={nodeId:string;weight:string};
+type Suggestion={questionType:{code:string;name:string;type:string};knowledgeMappings:Array<{nodeId:string;code:string;name:string;type:string;weight:number;rationale:string;confidence:number}>;tags:Array<{code:string;name:string;type:string;rationale:string;confidence:number}>;reviewNotes:string[]};
 type Catalog={items:Array<{id:string;itemCode:string;sceneId:string;questionId:string;stem:string;status:string;knowledgeMappings:Array<{nodeId:string;nodeName:string;weight:number;verificationStatus:string}>}>;editions:Edition[];tags:Tag[]};
 
 const TAG_GROUPS:Array<{type:string;label:string}>= [
@@ -35,6 +36,8 @@ export function TeacherAssessmentTaxonomy(){
  const [questionType,setQuestionType]=useState('');
  const [mappings,setMappings]=useState<Mapping[]>([{nodeId:'',weight:'1'}]);
  const [selectedTags,setSelectedTags]=useState<string[]>([]);
+ const [suggestion,setSuggestion]=useState<Suggestion|null>(null);
+ const [suggestionBusy,setSuggestionBusy]=useState(false);
  const [busy,setBusy]=useState(false);
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState('');
@@ -77,6 +80,22 @@ export function TeacherAssessmentTaxonomy(){
  function updateMapping(index:number,patch:Partial<Mapping>){
   setMappings(current=>current.map((m,i)=>i===index?{...m,...patch}:m));
  }
+ async function requestSuggestion(){
+  if(!courseId||!versionId||!editionId||boundEditionId!==editionId||!stem.trim()){setError('请先选择已绑定教材版本并填写题目内容，再生成 AI 建议。');return;}
+  setSuggestionBusy(true);setError('');setNotice('');setSuggestion(null);
+  try{
+   const r=await fetch('/api/edu/courses/'+encodeURIComponent(courseId)+'/assessment-items/suggest',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({courseVersionId:versionId,textbookEditionId:editionId,stem,points:Number(points)})});
+   const p=await r.json();if(!r.ok)throw new Error(p?.error?.message||'AI 标签建议生成失败');
+   const data=(p.data??p).suggestions as Suggestion;setSuggestion(data);
+  }catch(e){setError(e instanceof Error?e.message:'AI 标签建议生成失败');}finally{setSuggestionBusy(false);}
+ }
+ function applySuggestion(){
+  if(!suggestion)return;
+  setQuestionType(suggestion.questionType.code);
+  setMappings(suggestion.knowledgeMappings.map(m=>({nodeId:m.nodeId,weight:String(m.weight)})));
+  setSelectedTags(suggestion.tags.map(t=>t.code));
+  setNotice('已将 AI 建议填入编辑区；这些内容仍未保存，需由教师核验并点击“教师确认并保存题目标签”。');
+ }
  function toggleTag(code:string,checked:boolean){
   setSelectedTags(current=>checked?[...current,code]:current.filter(x=>x!==code));
  }
@@ -89,7 +108,7 @@ export function TeacherAssessmentTaxonomy(){
    const r=await fetch('/api/edu/courses/'+encodeURIComponent(courseId)+'/assessment-items',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({courseVersionId:versionId,textbookEditionId:editionId,sceneId:sceneId.trim(),questionId:questionId.trim(),stem,questionTypeTagCode:questionType,points:Number(points),knowledgeMappings:mappings.map(m=>({nodeId:m.nodeId,weight:Number(m.weight)})),tags:selectedTags})});
    const p=await r.json();if(!r.ok)throw new Error(p?.error?.message||'保存题目标签失败');
    setNotice('题目已登记；知识点权重、题型及所选统一标签均已由教师确认，可用于后续正式学情证据归集。');
-   setQuestionId('');setStem('');setMappings([{nodeId:'',weight:'1'}]);setSelectedTags([]);
+   setQuestionId('');setStem('');setMappings([{nodeId:'',weight:'1'}]);setSelectedTags([]);setSuggestion(null);
    const refresh=await fetch('/api/edu/courses/'+encodeURIComponent(courseId)+'/assessment-items',{cache:'no-store'});const rp=await refresh.json();if(refresh.ok)setCatalog((rp.data??rp) as Catalog);
   }catch(e){setError(e instanceof Error?e.message:'保存题目标签失败');}finally{setBusy(false);}
  }
@@ -103,6 +122,16 @@ export function TeacherAssessmentTaxonomy(){
    <label className="text-sm font-medium md:col-span-2">教材版本（选择后绑定到当前课程版本）<select value={editionId} onChange={e=>{setEditionId(e.target.value);setMappings([{nodeId:'',weight:'1'}]);}} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2"><option value="">请选择已启用教材版本</option>{availableEditions.map(e=><option key={e.id} value={e.id}>{e.subjectName} · {e.gradeName} · {e.editionName} · {e.publisherName} · {e.volumeName}</option>)}</select><span className="mt-1 block text-xs text-muted-foreground">{boundEditionId===editionId&&editionId?'当前教材已绑定':'尚未绑定到所选课程版本'}</span></label>
    {!availableEditions.length?<p className="text-sm text-muted-foreground md:col-span-2">暂无已启用教材版本。请平台管理员先完成目录审核和启用。</p>:null}
    <div className="md:col-span-2"><button type="button" disabled={bindingBusy||!editionId||!versionId||boundEditionId===editionId} onClick={()=>void bindEdition()} className="rounded-lg border border-border px-4 py-2 text-sm font-medium disabled:opacity-50">{bindingBusy?'绑定中…':'绑定为当前课程版本教材'}</button></div>
+   <div className="md:col-span-2 rounded-xl border border-border bg-muted/20 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">AI 知识点与标签建议</h3><p className="mt-1 text-xs text-muted-foreground">AI 仅从当前教材版本的有效知识点和统一标签字典中推荐；不会自动写入正式标注或学情证据。</p></div><button type="button" disabled={suggestionBusy||!stem.trim()||boundEditionId!==editionId} onClick={()=>void requestSuggestion()} className="rounded-lg border border-border px-3 py-2 text-sm font-medium disabled:opacity-50">{suggestionBusy?'分析中…':'生成 AI 标注建议'}</button></div>
+    {suggestion?<div className="mt-4 space-y-3">
+     <div className="rounded-lg border border-border bg-background p-3"><p className="text-sm font-medium">建议题型：{suggestion.questionType.name}</p><p className="mt-2 text-sm font-medium">建议知识点</p>{suggestion.knowledgeMappings.map(m=><div key={m.nodeId} className="mt-2 text-sm"><div className="flex flex-wrap justify-between gap-2"><span>{m.code} · {m.name}</span><span>权重 {(m.weight*100).toFixed(1)}% · 置信度 {(m.confidence*100).toFixed(0)}%</span></div><p className="text-xs text-muted-foreground">{m.rationale}</p></div>)}
+      {suggestion.tags.length?<><p className="mt-3 text-sm font-medium">其他标签建议</p>{suggestion.tags.map(t=><p key={t.code} className="mt-1 text-xs">{t.name} · 置信度 {(t.confidence*100).toFixed(0)}% — {t.rationale}</p>)}</>:null}
+      {suggestion.reviewNotes.length?<div className="mt-3 rounded-md bg-amber-500/10 p-3"><p className="text-xs font-semibold">教师核验提醒</p>{suggestion.reviewNotes.map((n,i)=><p key={i} className="mt-1 text-xs">{n}</p>)}</div>:null}
+     </div>
+     <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={applySuggestion} className="rounded-lg bg-secondary px-3 py-2 text-sm font-medium">采用建议并进入编辑区</button><span className="text-xs text-muted-foreground">采用建议不等于正式确认；仍需教师检查后保存。</span></div>
+    </div>:null}
+   </div>
    <label className="text-sm font-medium">课堂场景 ID<input value={sceneId} onChange={e=>setSceneId(e.target.value)} placeholder="对应原生课堂中的 scene ID" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2"/></label>
    <label className="text-sm font-medium">题目 ID<input value={questionId} onChange={e=>setQuestionId(e.target.value)} placeholder="对应测验题目 ID" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2"/></label>
    <label className="text-sm font-medium md:col-span-2">题目内容<textarea value={stem} onChange={e=>setStem(e.target.value)} rows={3} maxLength={12000} placeholder="粘贴课程中的题干，便于题目归档与追溯" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2"/></label>
