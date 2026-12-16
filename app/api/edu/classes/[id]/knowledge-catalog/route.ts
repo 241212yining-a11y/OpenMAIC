@@ -43,7 +43,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
           LIMIT 1`,[school.organization_id,classId,school.role,school.id]);
       if(!access.rows[0]) return ownerNotFound(headers);
       const editions=await getPool().query(
-        `SELECT DISTINCT e.id AS "textbookEditionId",e.subject_name AS "subjectName",
+        `SELECT DISTINCT e.id AS "textbookEditionId",c.id AS "courseId",e.subject_name AS "subjectName",
                 e.grade_name AS "gradeName",e.edition_name AS "editionName",
                 e.publisher_name AS "publisherName",e.textbook_name AS "textbookName",
                 e.volume_name AS "volumeName",c.title AS "courseTitle"
