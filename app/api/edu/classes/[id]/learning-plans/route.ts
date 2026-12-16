@@ -68,7 +68,8 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
                   'id',i.id,'nodeId',i.knowledge_node_id,'nodeCode',n.node_code,'nodeName',n.name,
                   'sequenceNumber',i.sequence_number,'activityType',i.activity_type,
                   'plannedFor',i.planned_for,'status',i.status,'teacherNote',i.teacher_note,
-                  'completionNote',i.completion_note,'completedAt',i.completed_at
+                  'completionNote',i.completion_note,'completedAt',i.completed_at,
+                  'studentStatus',i.student_status,'studentResponse',i.student_response,'studentSubmittedAt',i.student_submitted_at
                 ) ORDER BY i.sequence_number) FILTER(WHERE i.id IS NOT NULL),'[]'::jsonb) AS items
            FROM edu_student_learning_plans p
            JOIN edu_class_members current_member ON current_member.organization_id=p.organization_id
