@@ -17,7 +17,7 @@ export default function TeacherWorkbenchPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div>
             <p className="text-sm font-semibold tracking-wide text-primary">OpenMAIC Edu</p>
-            <h1 className="mt-1 text-xl font-semibold">教师 AI 课程工作台</h1>
+            <h1 className="mt-1 text-xl font-semibold">教师教学工作台</h1>
           </div>
           <Link
             href="/workspace"
@@ -30,10 +30,9 @@ export default function TeacherWorkbenchPage() {
       <div className="mx-auto max-w-6xl px-6 py-8">
         <div className="mb-8 max-w-3xl">
           <p className="text-sm font-medium text-primary">教师主导 · AI 辅助 · 学生参与</p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight">让 AI 成为备课助手，而不是课堂的主导者</h2>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">让教师掌握教学全过程，让数字化工具服务课堂</h2>
           <p className="mt-3 leading-7 text-muted-foreground">
-            教师确定教学目标、内容边界和课堂组织方式；AI 根据教师要求生成可编辑的教学设计草稿。
-            教师审核、修改并决定是否进入 OpenMAIC 课堂。
+            教师负责教学目标、课程内容、课堂组织和学习评价。课程、测验、任务与学情模块可独立运行；AI能力仅保留统一服务接口，后续按学校需要接入，所有生成内容均须教师审核。
           </p>
         </div>
         <TeacherCourseWorkbench />
