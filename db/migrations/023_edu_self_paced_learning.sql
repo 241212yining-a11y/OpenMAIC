@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS edu_student_scene_progress (
   student_membership_id UUID NOT NULL,
   stage_id TEXT NOT NULL,
   scene_id TEXT NOT NULL,
+  scene_title TEXT NOT NULL DEFAULT '',
   first_entered_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_entered_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_heartbeat_at TIMESTAMPTZ NOT NULL DEFAULT now(),
