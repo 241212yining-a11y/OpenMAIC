@@ -70,7 +70,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
     {error?<p role="alert" className="mt-3 text-sm text-destructive">{error}</p>:null}
     <div className="mt-3 space-y-2">
       {sessions.map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/40 p-3">
-        <div><p className="text-sm font-medium">{s.title}</p><p className="mt-1 text-xs text-muted-foreground">{s.courseTitle||'课程'} · {statusText[s.status]} · 学生可自主学习与复习</p></div>
+        <div><p className="text-sm font-medium">{s.title}</p><p className="mt-1 text-xs text-muted-foreground">{s.courseTitle||'课程'} · {statusText[s.status]} · 学生可自主学习与复习</p><p className="mt-1 text-xs text-muted-foreground">跳过页面：{s.allowForwardSkip?'允许':'禁止'} · 目录自由跳转：{s.allowFreeNavigation?'允许':'禁止'} · 测验门槛：{s.requireQuizCompletion?'必须完成':'不强制'}</p></div>
         <div className="flex flex-wrap gap-2">
           {s.status==='draft'?<button type="button" disabled={busy} onClick={()=>void command({action:'start',sessionId:s.id})} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground">启用教学安排</button>:null}
           <button type="button" disabled={busy} onClick={()=>void loadAnalytics(s.courseId)} className="rounded-lg border border-border px-3 py-1.5 text-xs">查看教学记录</button>
