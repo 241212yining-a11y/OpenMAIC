@@ -59,7 +59,7 @@ export async function POST(request:Request){
     `UPDATE edu_student_learning_plan_items i SET student_status='submitted',student_response=$3,student_submitted_at=now(),review_status='pending',teacher_feedback=NULL,reviewed_by_membership_id=NULL,reviewed_at=NULL
       FROM edu_student_learning_plans p,edu_class_members cm,edu_classes c
      WHERE i.organization_id=$1 AND i.id=$2 AND p.organization_id=i.organization_id AND p.id=i.plan_id
-       AND p.student_membership_id=$4 AND p.student_visible_at IS NOT NULL AND p.status='active'
+       AND p.student_membership_id=$4 AND p.student_visible_at IS NOT NULL AND p.status IN ('active','completed')
        AND cm.organization_id=p.organization_id AND cm.class_id=p.class_id AND cm.membership_id=$4 AND cm.member_type='student'
        AND c.organization_id=p.organization_id AND c.id=p.class_id AND c.status='active'
        AND (i.student_status IN ('planned','in_progress') OR (i.student_status='submitted' AND i.review_status='returned'))
