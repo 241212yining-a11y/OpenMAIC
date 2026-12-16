@@ -53,7 +53,7 @@ function SlideScene({ scene }: { scene: StudentScene }) {
         <div>
           <p className="font-medium">本页暂不支持只读展示</p>
           <p className="mt-2 text-sm text-muted-foreground">
-            互动课件和项目式学习内容将在完成学生权限及学习记录接口后开放。
+            项目式学习环节暂未开放学生端运行；请联系任课教师确认该环节安排。
           </p>
         </div>
       </div>
@@ -264,6 +264,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
   useEffect(() => {
     let active = true;
     startRequested.current = false;
+    setPayload(null);
     setLearningSessionId('');
     setCompletedQuizScenes([]);
     setPaceSettings({allowForwardSkip:true,allowFreeNavigation:true,requireQuizCompletion:false});
@@ -301,6 +302,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
 
   useEffect(() => {
     if (!payload || startRequested.current) return;
+    let active=true;
     startRequested.current = true;
     void fetch('/api/edu/classroom/' + encodeURIComponent(stageId) + '/learning-progress', {
       method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action:'start'}),
@@ -308,9 +310,11 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
       const body=await response.json();
       if(!response.ok)throw new Error(body?.error?.message||'学习记录初始化失败');
       const data=body?.data??body;
+      if(!active)return;
       setLearningSessionId(data.learningSession?.id||'');
       setPaceSettings(data.settings||{allowForwardSkip:true,allowFreeNavigation:true,requireQuizCompletion:false});
-    }).catch(cause=>setError(cause instanceof Error?cause.message:'学习记录初始化失败'));
+    }).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'学习记录初始化失败');});
+    return ()=>{active=false;};
   },[payload,stageId]);
 
   const scenes = payload?.document.scenes ?? [];
