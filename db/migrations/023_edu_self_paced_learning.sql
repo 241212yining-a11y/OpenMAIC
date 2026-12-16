@@ -56,3 +56,13 @@ COMMENT ON TABLE edu_student_course_learning_sessions IS
   'One student learning visit to an Edu course. Re-entering a course creates a new reviewable session.';
 COMMENT ON TABLE edu_student_scene_progress IS
   'Per-scene first/last entry, visit count, accumulated foreground time and completion timestamp. Heartbeats are server-capped.';
+
+ALTER TABLE edu_student_quiz_attempts
+  ADD COLUMN IF NOT EXISTS learning_session_id UUID;
+ALTER TABLE edu_student_quiz_attempts
+  ADD CONSTRAINT edu_student_quiz_attempts_learning_session_fk
+  FOREIGN KEY (organization_id,learning_session_id)
+  REFERENCES edu_student_course_learning_sessions(organization_id,id) ON DELETE RESTRICT;
+CREATE INDEX IF NOT EXISTS edu_student_quiz_attempts_learning_session_idx
+  ON edu_student_quiz_attempts(organization_id,learning_session_id,submitted_at DESC)
+  WHERE learning_session_id IS NOT NULL;
