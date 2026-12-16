@@ -6,7 +6,7 @@ import { apiSuccess } from '@/lib/server/api-response';
 import { ownerApiError, ownerNotFound, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
-import { recommendSpacedPractice } from '@/lib/server/edu/spaced-practice';
+import { calculateNextReviewAt, compareVerifiedScores, recommendSpacedPractice } from '@/lib/server/edu/spaced-practice';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -214,22 +214,17 @@ export async function GET(request: Request) {
         const scoredHistory=scoreHistoryByNode.get(node.id)??[];
         const latestScored=scoredHistory[0];
         const previousScored=scoredHistory[1];
-        const latestRate=latestScored
-          ?Number(latestScored.earnedScore)/Number(latestScored.totalScore)*100:null;
-        const previousRate=previousScored
-          ?Number(previousScored.earnedScore)/Number(previousScored.totalScore)*100:null;
-        const delta=latestRate!==null&&previousRate!==null?Math.round((latestRate-previousRate)*10)/10:null;
+        const trend=compareVerifiedScores(
+          latestScored?{earnedScore:Number(latestScored.earnedScore),totalScore:Number(latestScored.totalScore)}:null,
+          previousScored?{earnedScore:Number(previousScored.earnedScore),totalScore:Number(previousScored.totalScore)}:null,
+        );
         const intervalDays=recommendation?.intervalDays??null;
-        const lastAt=new Date(String(latest.lastEvidenceAt));
-        const nextAt=intervalDays!==null&&Number.isFinite(lastAt.getTime())
-          ?new Date(lastAt.getTime()+intervalDays*24*60*60*1000).toISOString():null;
+        const nextAt=calculateNextReviewAt(String(latest.lastEvidenceAt),intervalDays);
         return [{
           nodeId:node.id,nodeCode:node.nodeCode,nodeName:node.name,
           verifiedEvidenceCount:Number(latest.verifiedEvidenceCount??history.length),
           lastEvidenceAt:latest.lastEvidenceAt,nextReviewAt:nextAt,intervalDays,
-          latestScoreRate:latestRate===null?null:Math.round(latestRate*10)/10,
-          previousScoreRate:previousRate===null?null:Math.round(previousRate*10)/10,
-          scoreRateDelta:delta,
+          ...trend,
           latestIsCorrect:latest.lastIsCorrect,
           rationale:recommendation?.rationale??'最近一条教师确认记录没有正确性或有效得分结果，暂不计算复习日期。',
         }];
