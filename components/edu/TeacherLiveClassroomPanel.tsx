@@ -51,7 +51,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
   }
   return <section className="mt-5 rounded-xl border border-border p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><h3 className="font-semibold">自主学习课堂设置</h3><p className="mt-1 text-xs text-muted-foreground">教师设置学生翻页与测验权限；学生按自己的节奏学习，教师查看页面与答题记录。</p></div>
+      <div><h3 className="font-semibold">自主学习课堂设置</h3><p className="mt-1 text-xs text-muted-foreground">教师预设课程学习权限，学生自主完成课程；教师可随时查看页面停留、完成时间和答题统计。结束本次教学安排不影响学生再次进入已发布课程复习。</p></div>
       <button type="button" disabled={busy} onClick={()=>void load().catch(e=>setError(e instanceof Error?e.message:'刷新失败'))} className="rounded-lg border border-border px-3 py-1.5 text-xs">刷新状态</button>
     </div>
     <form className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={e=>{e.preventDefault();if(courseId&&title.trim())void command({action:'create',courseId,title:title.trim(),allowForwardSkip,allowFreeNavigation,requireQuizCompletion});}}>
@@ -70,13 +70,13 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
     {error?<p role="alert" className="mt-3 text-sm text-destructive">{error}</p>:null}
     <div className="mt-3 space-y-2">
       {sessions.map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/40 p-3">
-        <div><p className="text-sm font-medium">{s.title}</p><p className="mt-1 text-xs text-muted-foreground">{s.courseTitle||'课程'} · {statusText[s.status]}</p></div>
+        <div><p className="text-sm font-medium">{s.title}</p><p className="mt-1 text-xs text-muted-foreground">{s.courseTitle||'课程'} · {statusText[s.status]} · 学生可自主学习与复习</p></div>
         <div className="flex flex-wrap gap-2">
-          {s.status==='draft'?<button type="button" disabled={busy} onClick={()=>void command({action:'start',sessionId:s.id})} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground">开始上课</button>:null}
+          {s.status==='draft'?<button type="button" disabled={busy} onClick={()=>void command({action:'start',sessionId:s.id})} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground">启用教学安排</button>:null}
           <button type="button" disabled={busy} onClick={()=>void loadAnalytics(s.courseId)} className="rounded-lg border border-border px-3 py-1.5 text-xs">查看教学记录</button>
-          {s.status==='live'?<button type="button" disabled={busy} onClick={()=>void command({action:'pause',sessionId:s.id})} className="rounded-lg border border-border px-3 py-1.5 text-xs">暂停</button>:null}
-          {s.status==='paused'?<button type="button" disabled={busy} onClick={()=>void command({action:'resume',sessionId:s.id})} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground">恢复上课</button>:null}
-          {['draft','live','paused'].includes(s.status)?<button type="button" disabled={busy} onClick={()=>{if(window.confirm('确定结束本次课堂？'))void command({action:'end',sessionId:s.id});}} className="rounded-lg border border-border px-3 py-1.5 text-xs">结束课堂</button>:null}
+          {s.status==='live'?<button type="button" disabled={busy} onClick={()=>void command({action:'pause',sessionId:s.id})} className="rounded-lg border border-border px-3 py-1.5 text-xs">暂停教师组织</button>:null}
+          {s.status==='paused'?<button type="button" disabled={busy} onClick={()=>void command({action:'resume',sessionId:s.id})} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground">恢复教师组织</button>:null}
+          {['draft','live','paused'].includes(s.status)?<button type="button" disabled={busy} onClick={()=>{if(window.confirm('确定结束本次课堂？'))void command({action:'end',sessionId:s.id});}} className="rounded-lg border border-border px-3 py-1.5 text-xs">结束本次安排</button>:null}
         </div>
       </article>)}
       {sessions.length===0?<p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">还没有课堂场次。先正式发布课程，再创建课堂。</p>:null}
