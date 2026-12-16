@@ -13,6 +13,8 @@ type PlanItem = {
   studentStatus?: 'planned' | 'in_progress' | 'submitted';
   studentResponse?: string | null;
   studentSubmittedAt?: string | null;
+  reviewStatus?: 'not_submitted' | 'pending' | 'returned' | 'accepted' | 'rejected';
+  teacherFeedback?: string | null;
 };
 
 export function LearningPlanExecution({
@@ -32,6 +34,7 @@ export function LearningPlanExecution({
   const [saving, setSaving] = useState('');
   const [message, setMessage] = useState('');
   const [publishing, setPublishing] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<Record<string, string>>({});
 
   async function publishPlan() {
     setPublishing(true);
@@ -47,6 +50,23 @@ export function LearningPlanExecution({
     } finally {
       setPublishing(false);
     }
+  }
+
+  async function review(itemId: string, decision: 'accepted' | 'returned') {
+    setSaving(itemId);
+    setMessage('');
+    try {
+      const response = await fetch('/api/edu/classes/' + encodeURIComponent(classId) + '/learning-plans/' + encodeURIComponent(planId) + '/items/' + encodeURIComponent(itemId) + '/review', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, feedback: reviewFeedback[itemId] ?? '' }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error?.message || '审核学生反馈失败');
+      setMessage(decision === 'accepted' ? '已确认该任务反馈。' : '已退回学生修改。');
+      onUpdated();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '审核学生反馈失败');
+    } finally { setSaving(''); }
   }
 
   async function record(itemId: string, status: 'completed' | 'skipped') {
@@ -98,6 +118,18 @@ export function LearningPlanExecution({
               <p className="mt-1 whitespace-pre-wrap text-sm">{item.studentResponse}</p>
             </div>
           ) : null}
+          {item.studentStatus === 'submitted' && item.reviewStatus !== 'accepted' ? (
+            <div className="mt-2 rounded-lg border border-border bg-muted/20 p-3">
+              <p className="text-xs font-medium">{item.reviewStatus === 'returned' ? '学生已重新提交/待审核' : '学生提交待审核'}</p>
+              {item.teacherFeedback ? <p className="mt-1 text-xs text-muted-foreground">上次反馈：{item.teacherFeedback}</p> : null}
+              <textarea value={reviewFeedback[item.id] ?? ''} onChange={(event) => setReviewFeedback((current) => ({ ...current, [item.id]: event.target.value }))} maxLength={3000} rows={2} className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-xs" placeholder="填写给学生的反馈；退回修改时必须填写" />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" disabled={!!saving} onClick={() => void review(item.id, 'accepted')} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{saving === item.id ? '保存中…' : '确认任务完成'}</button>
+                <button type="button" disabled={!!saving || !(reviewFeedback[item.id] ?? '').trim()} onClick={() => void review(item.id, 'returned')} className="rounded-lg border border-border px-3 py-1.5 text-xs disabled:opacity-50">退回修改</button>
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">确认任务完成仅记录教师审核结果，不自动生成分数、错因或知识掌握证据。</p>
+            </div>
+          ) : item.reviewStatus === 'accepted' ? <p className="mt-2 text-xs text-muted-foreground">教师已确认该任务反馈。</p> : null}
           {item.status === 'planned' ? (
             <>
               <textarea
