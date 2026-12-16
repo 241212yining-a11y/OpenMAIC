@@ -73,7 +73,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
 
   useEffect(()=>{
     let active=true;
-    setReport(null);
+    setReport(null);setAiDraft([]);setAiDraftNotes([]);setAiDraftError('');
     if(!classId||!editionId||!studentId)return;
     setLoading(true);setError('');
     const query=new URLSearchParams({classId,textbookEditionId:editionId,studentMembershipId:studentId});
