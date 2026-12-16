@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, Clock3, LogOut, RefreshCw } from 'lucide-react';
+import { StudentLearningTasks } from '@/components/edu/StudentLearningTasks';
 
 type CourseRow = {
   courseId: string;
@@ -137,6 +138,8 @@ export function StudentCoursePortal() {
           </button>
         </div>
       </header>
+
+      <StudentLearningTasks />
 
       {error ? (
         <div role="alert" className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
