@@ -104,10 +104,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         );
         if (!course.rows[0]) return ownerApiError('COURSE_NOT_PUBLISHED',409,'只能为已审核并向当前班级正式发布的课程创建课堂',headers);
         const created = await getPool().query(
-          `INSERT INTO edu_live_classroom_sessions
-            (organization_id,class_id,course_id,native_stage_id,title,created_by_membership_id)
-           VALUES($1,$2,$3,$4,$5,$6)
-           RETURNING id,course_id AS "courseId",native_stage_id AS "stageId",title,status,created_at AS "createdAt"`,
+          `WITH new_session AS (
+             INSERT INTO edu_live_classroom_sessions
+               (organization_id,class_id,course_id,native_stage_id,title,created_by_membership_id)
+             VALUES($1,$2,$3,$4,$5,$6)
+             RETURNING id,organization_id,class_id,course_id,native_stage_id,title,status,created_at
+           ), audit AS (
+             INSERT INTO edu_live_classroom_events(organization_id,class_id,session_id,event_type,actor_membership_id)
+             SELECT organization_id,class_id,id,'created',$6 FROM new_session
+             RETURNING session_id
+           )
+           SELECT s.id,s.course_id AS "courseId",s.native_stage_id AS "stageId",s.title,s.status,s.created_at AS "createdAt"
+             FROM new_session s JOIN audit a ON a.session_id=s.id`,
           [actor.organization_id,classId,parsed.data.courseId,course.rows[0].native_stage_id,parsed.data.title,actor.id],
         );
         return withOwnerResponseHeaders(apiSuccess({ session: created.rows[0] }),headers);
@@ -125,12 +133,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         resume: "status='paused'",
         end: "status IN ('live','paused','draft')",
       };
+      const eventType = ({ start: 'started', pause: 'paused', resume: 'resumed', end: 'ended' } as const)[parsed.data.action];
       const update = await getPool().query(
-        `UPDATE edu_live_classroom_sessions SET ${transitions[parsed.data.action]},updated_at=now()
-          WHERE organization_id=$1 AND class_id=$2 AND id=$3 AND ${allowed[parsed.data.action]}
-          RETURNING id,course_id AS "courseId",native_stage_id AS "stageId",title,status,
-                    started_at AS "startedAt",ended_at AS "endedAt"`,
-        [actor.organization_id,classId,parsed.data.sessionId,actor.id],
+        `WITH changed AS (
+           UPDATE edu_live_classroom_sessions SET ${transitions[parsed.data.action]},updated_at=now()
+            WHERE organization_id=$1 AND class_id=$2 AND id=$3 AND ${allowed[parsed.data.action]}
+            RETURNING id,organization_id,class_id,course_id,native_stage_id,title,status,started_at,ended_at
+         ), audit AS (
+           INSERT INTO edu_live_classroom_events(organization_id,class_id,session_id,event_type,actor_membership_id)
+           SELECT organization_id,class_id,id,$5,$4 FROM changed
+           RETURNING session_id
+         )
+         SELECT s.id,s.course_id AS "courseId",s.native_stage_id AS "stageId",s.title,s.status,
+                s.started_at AS "startedAt",s.ended_at AS "endedAt"
+           FROM changed s JOIN audit a ON a.session_id=s.id`,
+        [actor.organization_id,classId,parsed.data.sessionId,actor.id,eventType],
       );
       if (!update.rows[0]) return ownerApiError('CLASSROOM_TRANSITION_CONFLICT',409,'课堂状态已变化或不允许此操作，请刷新后重试',headers);
       return withOwnerResponseHeaders(apiSuccess({ session: update.rows[0] }),headers);
