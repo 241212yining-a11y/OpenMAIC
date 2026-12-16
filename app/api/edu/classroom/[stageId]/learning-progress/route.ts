@@ -12,7 +12,7 @@ import { MAX_COMMAND_BODY_BYTES, readJsonBody } from '@/lib/server/generation/ru
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const schema=z.discriminatedUnion('action',[
-  z.object({action:z.literal('start')}).strict(),
+  z.object({action:z.enum(['start','resume']),learningSessionId:z.string().uuid().optional()}).strict(),
   z.object({action:z.enum(['enter','heartbeat','complete','finish']),learningSessionId:z.string().uuid(),sceneId:z.string().min(1).max(160).optional()}).strict(),
 ]);
 
@@ -38,6 +38,44 @@ export async function POST(request:Request,{params}:{params:Promise<{stageId:str
          ORDER BY m.created_at LIMIT 2`,[principal.ownerId]);
       if(student.rows.length!==1||student.rows[0].organization_id!==access.organizationId)return ownerNotFound(headers);
       const membershipId=student.rows[0].id;
+      if(parsed.data.action==='resume'){
+        if(!parsed.data.learningSessionId)return ownerApiError('INVALID_INPUT',400,'缺少学习会话编号',headers);
+        const resumed=await pool.query<{id:string;started_at:string;class_id:string;course_id:string;teacher_session_id:string|null}>(
+          `SELECT id,started_at,class_id,course_id,teacher_session_id
+             FROM edu_student_course_learning_sessions
+            WHERE organization_id=$1 AND student_membership_id=$2 AND stage_id=$3
+              AND id=$4 AND status='in_progress'`,
+          [access.organizationId,membershipId,stageId,parsed.data.learningSessionId]);
+        const sessionRow=resumed.rows[0];
+        if(!sessionRow)return ownerNotFound(headers);
+        const assignment=await pool.query<{allow_forward_skip:boolean;allow_free_navigation:boolean;require_quiz_completion:boolean}>(
+          `SELECT COALESCE(s.allow_forward_skip,true) AS allow_forward_skip,
+                  COALESCE(s.allow_free_navigation,true) AS allow_free_navigation,
+                  COALESCE(s.require_quiz_completion,false) AS require_quiz_completion
+             FROM edu_class_course_publications p
+             JOIN edu_class_courses a ON a.organization_id=p.organization_id AND a.class_id=p.class_id AND a.course_id=p.course_id
+             LEFT JOIN edu_live_classroom_sessions s ON s.organization_id=a.organization_id AND s.id=$4
+            WHERE p.organization_id=$1 AND p.class_id=$2 AND p.course_id=$3 LIMIT 1`,
+          [access.organizationId,sessionRow.class_id,sessionRow.course_id,sessionRow.teacher_session_id]);
+        if(!assignment.rows[0])return ownerNotFound(headers);
+        const document=access.ownerId?await (await getOwnerScopedDocumentStore(access.ownerId)).loadDocument(stageId):null;
+        const scenes=[...(document?.scenes??[])].sort((a,b)=>a.order-b.order);
+        const progress=await pool.query<{scene_id:string;completed_at:string|null}>(
+          `SELECT scene_id,completed_at FROM edu_student_scene_progress
+            WHERE organization_id=$1 AND learning_session_id=$2`,
+          [access.organizationId,sessionRow.id]);
+        const progressByScene=new Map(progress.rows.map(item=>[item.scene_id,item]));
+        const resumeScene=scenes.find(item=>!progressByScene.get(item.id)?.completed_at)??scenes[scenes.length-1];
+        const completedQuizScenes=progress.rows.filter(item=>item.completed_at).map(item=>item.scene_id);
+        const response=withOwnerResponseHeaders(apiSuccess({
+          learningSession:{id:sessionRow.id,status:'in_progress',startedAt:sessionRow.started_at},
+          settings:{allowForwardSkip:assignment.rows[0].allow_forward_skip,allowFreeNavigation:assignment.rows[0].allow_free_navigation,requireQuizCompletion:assignment.rows[0].require_quiz_completion},
+          resumeSceneId:resumeScene?.id??null,
+          completedSceneIds:completedQuizScenes
+        }),headers);
+        response.headers.set('Cache-Control','private, no-store');
+        return response;
+      }
       if(parsed.data.action==='start'){
         const assignment=await pool.query<{class_id:string;teacher_session_id:string|null;allow_forward_skip:boolean;allow_free_navigation:boolean;require_quiz_completion:boolean}>(
           `SELECT a.class_id,s.id AS teacher_session_id,
