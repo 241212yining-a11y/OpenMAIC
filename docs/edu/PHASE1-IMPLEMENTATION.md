@@ -507,3 +507,13 @@ Deployment requirements:
 - History currently reports quiz submission counts, not a consolidated course score. Objective/subjective grading remains in the existing quiz-attempt and teacher-review pipeline; no score or knowledge mastery is inferred from time-on-page or visit counts.
 - No additional migration is introduced; this phase reuses migration 023. Apply migrations 001–023 in order before enabling this flow.
 - No build, TypeScript, lint, automated tests, browser/E2E run or live database migration was executed during this GitHub-only implementation.
+
+
+## Teacher learning archive filters and trusted student roster
+
+- Extended `GET /api/edu/classes/[id]/classroom-analytics` with optional course, trusted student membership, teaching-session and start-date range filters. All analytics queries use the same server-built parameterized session predicate so the session list, page summaries, per-student page details and quiz statistics stay aligned.
+- A requested student filter is independently checked against an active student membership in the target class, including trusted school identity provenance. The student selector roster is returned separately and contains only active, identity-verified students in the authorized class.
+- Teacher classroom analytics UI now supports filtering the selected course's learning archive by student and date range. This allows teachers to review one learner's repeated learning visits and page-level progress without mixing other students' activity into the filtered results.
+- Quiz statistics are joined back to the matching learning-session records before filters are applied; objective correctness remains based on server-scored objective results. Subjective responses without a teacher score remain ungraded and are not treated as incorrect.
+- No new migration is required; this stage reuses migration 023. Page duration remains an approximate foreground-view measure and is not a measure of attention or mastery. Knowledge-graph mastery continues to depend only on teacher-verified learning evidence.
+- This GitHub-only change has not been run through a local build, TypeScript check, lint, automated tests, database integration or browser end-to-end verification. Validate SQL against the deployed migration 023 schema and exercise teacher/class authorization in a configured test environment before rollout.
