@@ -234,13 +234,15 @@ export async function GET(request: Request) {
         nodes:nodeRows,
         prerequisiteGaps,
         reviewCandidates,
+        spacedPracticeCandidates,
         recommendedSequence,
         summary:summary.rows[0],
         methodology:{
           evidence:'仅使用当前学校、班级、学生、教材版本范围内的 teacher_verified 学习证据。',
           noEvidence:'没有证据表示尚未观察到已确认学习表现，不等于答错或未掌握。',
           path:'先修缺口仅表示前置节点无教师确认学习证据、目标节点已有证据；不是诊断性结论。',
-          review:'复习候选按有效得分率从低到高排序；不设置未经教师确认的掌握率阈值。',\n          spacedPractice:'间隔建议仅根据最近一条 teacher_verified 证据给出：错误/得分率低于60%为1天，60%-80%为3天，其余为7天；无证据不生成建议。该规则仅供教师安排复习，不判定掌握，也不自动派发任务。',
+          review:'复习候选按有效得分率从低到高排序；不设置未经教师确认的掌握率阈值。',
+          spacedPractice:'间隔建议仅根据最近一条 teacher_verified 证据给出：错误/得分率低于60%为1天，60%-80%为3天，其余为7天；无证据不生成建议。该规则仅供教师安排复习，不判定掌握，也不自动派发任务。',
         },
       }),headers);
       response.headers.set('Cache-Control','private, no-store');
