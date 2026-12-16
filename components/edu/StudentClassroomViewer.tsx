@@ -35,7 +35,6 @@ const EMPTY_STUDENT_SLIDE: Slide = {
   elements: [],
 };
 
-type LiveClassroomStatus = { id: string; title: string; status: 'live' | 'paused' | 'ended'; startedAt?: string | null; allowForwardSkip?: boolean; allowFreeNavigation?: boolean; requireQuizCompletion?: boolean };
 type PaceSettings = { allowForwardSkip: boolean; allowFreeNavigation: boolean; requireQuizCompletion: boolean };
 
 type StudentClassroomPayload = {
@@ -241,29 +240,10 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [liveSession, setLiveSession] = useState<LiveClassroomStatus | null>(null);
   const [learningSessionId, setLearningSessionId] = useState('');
   const [paceSettings, setPaceSettings] = useState<PaceSettings>({allowForwardSkip:true,allowFreeNavigation:true,requireQuizCompletion:false});
   const [completedQuizScenes, setCompletedQuizScenes] = useState<string[]>([]);
   const startRequested = useRef(false);
-
-  useEffect(() => {
-    let active = true;
-    const refreshStatus = async () => {
-      try {
-        const response = await fetch('/api/edu/classroom/' + encodeURIComponent(stageId) + '/live-session', { cache: 'no-store' });
-        if (!response.ok) {
-          if ([401,403,404].includes(response.status) && active) setLiveSession(null);
-          return;
-        }
-        const body = await response.json();
-        if (active) setLiveSession((body.session ?? body.data?.session ?? null) as LiveClassroomStatus | null);
-      } catch { /* Keep the last known status during transient network errors. */ }
-    };
-    void refreshStatus();
-    const timer = window.setInterval(() => void refreshStatus(), 5000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [stageId]);
 
   useEffect(() => {
     let active = true;
@@ -382,11 +362,6 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
             <LogOut className="h-4 w-4" /> 退出
           </button>
         </div>
-        {liveSession ? (
-        <div className={'border-b px-4 py-2 text-center text-sm ' + (liveSession.status === 'live' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : liveSession.status === 'paused' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-border bg-muted text-muted-foreground')}>
-          {liveSession.status === 'live' ? '教师已开始课堂：' : liveSession.status === 'paused' ? '教师已暂停课堂：' : '教师已结束课堂：'}{liveSession.title} · 课堂状态每 5 秒同步
-        </div>
-      ) : null}
       {scenes.length > 0 ? (
           <div className="h-1 bg-muted">
             <div className="h-full bg-primary transition-all" style={{ width: progress + '%' }} />
