@@ -36,7 +36,7 @@ export async function GET(request: Request,{params}:{params:Promise<{stageId:str
              AND m.identity_issuer IS NOT NULL AND m.identity_subject IS NOT NULL AND m.identity_verified_at IS NOT NULL
           WHERE s.organization_id=$1 AND s.course_id=$3 AND s.native_stage_id=$4
             AND s.status IN ('live','paused','ended')
-          ORDER BY s.started_at DESC LIMIT 1`,
+          ORDER BY s.created_at DESC LIMIT 1`,
         [access.organizationId,principal.ownerId,access.courseId,stageId],
       );
       const response=withOwnerResponseHeaders(apiSuccess({session:result.rows[0]??null}),headers);
