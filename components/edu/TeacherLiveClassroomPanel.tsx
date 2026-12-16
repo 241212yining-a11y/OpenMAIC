@@ -51,7 +51,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
   }
   return <section className="mt-5 rounded-xl border border-border p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><h3 className="font-semibold">自主学习课堂设置</h3><p className="mt-1 text-xs text-muted-foreground">教师预设课程学习权限，学生自主完成课程；教师可随时查看页面停留、完成时间和答题统计。结束本次教学安排不影响学生再次进入已发布课程复习。</p></div>
+      <div><h3 className="font-semibold">自主学习课堂设置</h3><p className="mt-1 text-xs text-muted-foreground">教师预设课程学习权限，学生自主完成课程；教师可随时查看页面前台停留估算、完成时间和答题统计。停留时间是设备可见状态的近似值，不代表学生注意力。结束本次教学安排不影响学生再次进入已发布课程复习。</p></div>
       <button type="button" disabled={busy} onClick={()=>void load().catch(e=>setError(e instanceof Error?e.message:'刷新失败'))} className="rounded-lg border border-border px-3 py-1.5 text-xs">刷新状态</button>
     </div>
     <form className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={e=>{e.preventDefault();if(courseId&&title.trim())void command({action:'create',courseId,title:title.trim(),allowForwardSkip,allowFreeNavigation,requireQuizCompletion});}}>
@@ -97,7 +97,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
         <div className="grid gap-2 sm:grid-cols-2">
           {analytics.pageSummary.map(page=><div key={page.sceneId} className="rounded-lg bg-muted/40 p-3 text-xs">
             <p className="font-semibold">{page.sceneTitle||'课程页面'} · {page.sceneId}</p>
-            <p className="mt-1">学习人数 {page.learnerCount} · 平均停留 {Math.round(page.averageDurationSeconds/60*10)/10} 分钟</p>
+            <p className="mt-1">学习人数 {page.learnerCount} · 平均前台停留 {Math.round(page.averageDurationSeconds/60*10)/10} 分钟</p>
             <p>访问 {page.totalVisits} 次 · 完成 {page.completedCount} 人次</p>
           </div>)}
         </div>
@@ -108,7 +108,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
           <div className="max-h-72 overflow-auto">
             {analytics.studentPages.map((item,index)=><div key={item.studentName+item.sceneId+item.firstEnteredAt+index} className="border-b border-border py-2 text-xs">
               <p className="font-medium">{item.studentName||'学生'} · {item.sceneTitle||'课程页面'}</p>
-              <p className="mt-1 text-muted-foreground">停留 {Math.round(item.durationSeconds/60*10)/10} 分钟 · 访问 {item.visitCount} 次 · {item.completedAt?'已完成':'未完成'}</p>
+              <p className="mt-1 text-muted-foreground">前台停留估算 {Math.round(item.durationSeconds/60*10)/10} 分钟 · 访问 {item.visitCount} 次 · {item.completedAt?'已完成':'未完成'}</p>
               <p className="text-muted-foreground">首次进入：{new Date(item.firstEnteredAt).toLocaleString()} · 最近进入：{new Date(item.lastEnteredAt).toLocaleString()} {item.completedAt?'· 完成：'+new Date(item.completedAt).toLocaleString():''}</p>
             </div>)}
             {!analytics.studentPages.length?<p className="text-xs text-muted-foreground">暂无学生学习记录。</p>:null}
