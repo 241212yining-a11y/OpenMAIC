@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { LearningPlanExecution } from '@/components/edu/LearningPlanExecution';
 
 type Student = { studentMembershipId: string; studentName: string | null };
 type Node = {
@@ -39,7 +40,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
   const [planNote,setPlanNote] = useState('');
   const [savingPlan,setSavingPlan] = useState(false);
   const [planMessage,setPlanMessage] = useState('');
-  const [plans,setPlans] = useState<Array<{id:string;title:string;status:string;items:Array<{nodeName:string;activityType:string;plannedFor:string|null;status:string}>}>>([]);
+  const [plans,setPlans] = useState<Array<{id:string;title:string;status:string;items:Array<{id:string;nodeName:string;nodeCode:string;activityType:string;plannedFor:string|null;status:'planned'|'completed'|'skipped';completionNote:string|null}>}>>([]);
   const [learningErrors,setLearningErrors] = useState<LearningError[]>([]);
   const [errorTags,setErrorTags] = useState<ErrorTag[]>([]);
   const [errorSelections,setErrorSelections] = useState<Record<string,string>>({});
@@ -194,7 +195,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
         </div>
         <div className="mt-5 rounded-lg border border-border p-3">
           <h4 className="font-medium">已保存的个性化计划</h4>
-          {plans.length?<div className="mt-3 space-y-2">{plans.map(plan=><div key={plan.id} className="rounded-lg bg-muted/30 p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-medium">{plan.title}</span><span className="text-xs text-muted-foreground">{plan.status==='active'?'进行中':plan.status}</span></div><p className="mt-1 text-xs text-muted-foreground">{plan.items.length} 个知识点安排</p><ul className="mt-2 space-y-1">{plan.items.map(item=><li key={item.nodeName+'-'+item.activityType} className="text-xs text-muted-foreground">{item.nodeName} · {item.activityType==='prerequisite_diagnostic'?'前置诊断':'针对性复习'}{item.plannedFor?' · '+item.plannedFor:''}</li>)}</ul></div>)}</div>:<p className="py-3 text-xs text-muted-foreground">该学生目前没有已保存的个性化学习计划。</p>}
+          {plans.length?<div className="mt-3 space-y-2">{plans.map(plan=><div key={plan.id} className="rounded-lg bg-muted/30 p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-medium">{plan.title}</span><span className="text-xs text-muted-foreground">{plan.status==='active'?'进行中':plan.status==='completed'?'已完成':plan.status}</span></div><p className="mt-1 text-xs text-muted-foreground">{plan.items.length} 个知识点安排</p><LearningPlanExecution classId={classId} planId={plan.id} items={plan.items} onUpdated={()=>{const qs=new URLSearchParams({studentMembershipId:studentId});void fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/learning-plans?'+qs.toString(),{cache:'no-store'}).then(r=>r.json()).then(d=>setPlans(d.data?.plans??d.plans??[]));}}/></div>)}</div>:<p className="py-3 text-xs text-muted-foreground">该学生目前没有已保存的个性化学习计划。</p>}
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
           <div className="rounded-lg bg-muted/20 p-3">
