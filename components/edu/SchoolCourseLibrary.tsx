@@ -10,6 +10,7 @@ type SchoolCourse = {
   grade: string;
   durationMinutes: number;
   status: string;
+  isOwnedByMe: boolean;
   updatedAt: string;
   latestVersion: number | null;
 };
@@ -75,6 +76,8 @@ function attemptSummary(attempt: QuizAttempt): string {
 }
 
 export function SchoolCourseLibrary() {
+  const [currentRole, setCurrentRole] = useState<'teacher' | 'school_admin' | null>(null);
+  const [approvalBusy, setApprovalBusy] = useState<string | null>(null);
   const [courses, setCourses] = useState<SchoolCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -93,6 +96,7 @@ export function SchoolCourseLibrary() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error?.message || '学校课程库暂时不可用。');
       setCourses(payload.courses as SchoolCourse[]);
+      setCurrentRole(payload.currentRole === 'school_admin' ? 'school_admin' : 'teacher');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '读取学校课程库失败。');
     } finally {
@@ -101,6 +105,27 @@ export function SchoolCourseLibrary() {
   }, []);
 
   useEffect(() => { void reload(); }, [reload]);
+
+  async function changeApproval(course: SchoolCourse, decision: 'submit' | 'approve' | 'return') {
+    const prompts = {
+      submit: '确认将该课程提交学校管理员审核？提交后课程将进入待审核状态。',
+      approve: '确认审核通过该课程？通过后仍需分配到班级并单独发布，学生才可访问。',
+      return: '确认退回该课程？课程将恢复为草稿状态。',
+    };
+    if (!window.confirm(prompts[decision])) return;
+    setApprovalBusy(course.id); setError('');
+    try {
+      const response = await fetch('/api/edu/courses/' + encodeURIComponent(course.id) + '/approval', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+        body: JSON.stringify({ decision }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error?.message || '课程审核操作失败。');
+      await reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '课程审核操作失败。');
+    } finally { setApprovalBusy(null); }
+  }
 
   async function toggleVersions(courseId: string) {
     if (expanded === courseId) {
@@ -196,10 +221,20 @@ export function SchoolCourseLibrary() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="font-semibold">{course.title}</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">课程状态：{course.status === 'published' ? '已审核通过（待按班级发布）' : course.status === 'review' ? '待学校管理员审核' : course.status === 'archived' ? '已归档' : '草稿'}</p>
                       <p className="mt-1 text-sm text-muted-foreground">{course.subject} · {course.grade} · {course.durationMinutes} 分钟 · V{course.latestVersion ?? 0}</p>
                       <p className="mt-1 text-xs text-muted-foreground">更新于 {new Date(course.updatedAt).toLocaleString()}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      {course.status === 'draft' && currentRole === 'teacher' && course.isOwnedByMe ? (
+                        <button type="button" disabled={approvalBusy === course.id} onClick={() => void changeApproval(course, 'submit')} className="rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50">{approvalBusy === course.id ? '处理中…' : '提交审核'}</button>
+                      ) : null}
+                      {course.status === 'review' && currentRole === 'school_admin' ? (
+                        <>
+                          <button type="button" disabled={approvalBusy === course.id} onClick={() => void changeApproval(course, 'approve')} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">审核通过</button>
+                          <button type="button" disabled={approvalBusy === course.id} onClick={() => void changeApproval(course, 'return')} className="rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50">退回修改</button>
+                        </>
+                      ) : null}
                       {course.stageId ? <a href={'/classroom/' + encodeURIComponent(course.stageId)} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">打开课堂</a> : null}
                       {course.stageId ? (
                         <button type="button" onClick={() => void toggleResults(course.id)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted">
