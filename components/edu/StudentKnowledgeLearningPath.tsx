@@ -15,6 +15,7 @@ type PathReport = {
   nodes: Node[];
   prerequisiteGaps: Array<{ nodeId: string; nodeCode: string; nodeName: string; targetNodeName: string; reason: string }>;
   reviewCandidates: Array<{ nodeId: string; nodeCode: string; nodeName: string; scoreRate: number | string; scoredCount: number; answeredCount: number; sampleNote: string }>;
+  recommendedSequence: Array<{ nodeId: string; nodeCode: string; nodeName: string; stepType: 'prerequisite_check' | 'review_candidate'; reason: string; scoreRate?: number | string | null }>;
   summary: { verifiedEvidenceCount: number; answeredCount: number; nodesWithEvidence: number; lastActivityAt: string | null };
   methodology: Record<string,string>;
 };
@@ -79,6 +80,14 @@ export function StudentKnowledgeLearningPath({ classId, editionId }: { classId: 
           <Metric label="有效作答证据" value={String(report.summary.answeredCount)}/>
           <Metric label="有证据知识点" value={String(report.summary.nodesWithEvidence)}/>
           <Metric label="最近学习活动" value={report.summary.lastActivityAt?new Date(report.summary.lastActivityAt).toLocaleDateString():'暂无'}/>
+        </div>
+        <div className="mt-5 rounded-lg border border-border p-3">
+          <h4 className="font-medium">建议学习顺序（教师确认后安排）</h4>
+          <p className="mt-1 text-xs text-muted-foreground">先对缺少证据的前置知识进行诊断或补充观察，再处理得分率排序靠前的复习候选；系统不自动判定学生未掌握。</p>
+          {report.recommendedSequence.length?<ol className="mt-3 space-y-2">{report.recommendedSequence.map((step,index)=><li key={step.nodeId} className="flex gap-3 rounded-lg bg-muted/30 p-3">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-background text-xs font-semibold">{index+1}</span>
+            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium">{step.nodeName}</span><span className="rounded bg-background px-2 py-0.5 text-[10px] text-muted-foreground">{step.stepType==='prerequisite_check'?'前置知识诊断':'复习候选'}</span>{step.scoreRate!==undefined?<span className="text-xs tabular-nums text-muted-foreground">得分率 {pct(step.scoreRate)}</span>:null}</div><p className="mt-1 text-xs text-muted-foreground">{step.nodeCode} · {step.reason}</p></div>
+          </li>)}</ol>:<p className="py-4 text-sm text-muted-foreground">当前没有足够的教师确认得分证据生成顺序。可先安排课堂观察或测验。</p>}
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
           <div className="rounded-lg bg-muted/20 p-3">
