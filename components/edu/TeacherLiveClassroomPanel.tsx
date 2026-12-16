@@ -6,6 +6,7 @@ type CourseOption = { courseId: string; title: string; isPublishedToClass: boole
 type LiveSession = {
   id: string; courseId: string; title: string; status: 'draft'|'live'|'paused'|'ended';
   courseTitle?: string; startedAt?: string | null; createdAt?: string;
+  allowForwardSkip?: boolean; allowFreeNavigation?: boolean; requireQuizCompletion?: boolean;
 };
 
 const statusText: Record<LiveSession['status'],string> = {
@@ -21,6 +22,8 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
   const [requireQuizCompletion,setRequireQuizCompletion]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
+  const [analytics,setAnalytics]=useState<{pageSummary:Array<{sceneId:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;correctCount:number;accuracyPercent:number}>}|null>(null);
+  const [analyticsCourseId,setAnalyticsCourseId]=useState('');
   const load=useCallback(async()=>{
     const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/classroom-sessions',{cache:'no-store'});
     const payload=await response.json();
@@ -41,6 +44,11 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
     finally{setBusy(false);}
   }
   const available=courses.filter(c=>c.isPublishedToClass);
+  async function loadAnalytics(id:string){
+    setAnalyticsCourseId(id);setError('');
+    try{const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/classroom-analytics?courseId='+encodeURIComponent(id),{cache:'no-store'});const payload=await response.json();if(!response.ok)throw new Error(payload?.error?.message||'读取教学记录失败');setAnalytics(payload.data??payload);}
+    catch(e){setError(e instanceof Error?e.message:'读取教学记录失败');}
+  }
   return <section className="mt-5 rounded-xl border border-border p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div><h3 className="font-semibold">自主学习课堂设置</h3><p className="mt-1 text-xs text-muted-foreground">教师设置学生翻页与测验权限；学生按自己的节奏学习，教师查看页面与答题记录。</p></div>
@@ -65,6 +73,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
         <div><p className="text-sm font-medium">{s.title}</p><p className="mt-1 text-xs text-muted-foreground">{s.courseTitle||'课程'} · {statusText[s.status]}</p></div>
         <div className="flex flex-wrap gap-2">
           {s.status==='draft'?<button type="button" disabled={busy} onClick={()=>void command({action:'start',sessionId:s.id})} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground">开始上课</button>:null}
+          <button type="button" disabled={busy} onClick={()=>void loadAnalytics(s.courseId)} className="rounded-lg border border-border px-3 py-1.5 text-xs">查看教学记录</button>
           {s.status==='live'?<button type="button" disabled={busy} onClick={()=>void command({action:'pause',sessionId:s.id})} className="rounded-lg border border-border px-3 py-1.5 text-xs">暂停</button>:null}
           {s.status==='paused'?<button type="button" disabled={busy} onClick={()=>void command({action:'resume',sessionId:s.id})} className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground">恢复上课</button>:null}
           {['draft','live','paused'].includes(s.status)?<button type="button" disabled={busy} onClick={()=>{if(window.confirm('确定结束本次课堂？'))void command({action:'end',sessionId:s.id});}} className="rounded-lg border border-border px-3 py-1.5 text-xs">结束课堂</button>:null}
@@ -72,5 +81,30 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
       </article>)}
       {sessions.length===0?<p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">还没有课堂场次。先正式发布课程，再创建课堂。</p>:null}
     </div>
+    {analyticsCourseId&&analytics?(
+      <div className="mt-4 space-y-3 rounded-xl border border-border p-3">
+        <div className="flex items-center justify-between"><h4 className="text-sm font-semibold">课程教学记录</h4><button type="button" onClick={()=>{setAnalytics(null);setAnalyticsCourseId('');}} className="text-xs text-muted-foreground">收起</button></div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {analytics.pageSummary.map(page=><div key={page.sceneId} className="rounded-lg bg-muted/40 p-3 text-xs">
+            <p className="font-semibold">页面 {page.sceneId}</p>
+            <p className="mt-1">学习人数 {page.learnerCount} · 平均停留 {Math.round(page.averageDurationSeconds/60*10)/10} 分钟</p>
+            <p>访问 {page.totalVisits} 次 · 完成 {page.completedCount} 人次</p>
+          </div>)}
+        </div>
+        <div><p className="mb-2 text-xs font-semibold">测验答题统计</p>
+          {analytics.questionStats.length?analytics.questionStats.map(q=><p key={q.sceneId+q.questionId} className="border-b border-border py-2 text-xs">页面 {q.sceneId} · 题目 {q.questionId}：{q.attemptCount} 次作答，正确 {q.correctCount} 次，正确率 {q.accuracyPercent??0}%</p>):<p className="text-xs text-muted-foreground">暂无客观题作答统计。</p>}
+        </div>
+        <div><p className="mb-2 text-xs font-semibold">学生页面学习明细</p>
+          <div className="max-h-72 overflow-auto">
+            {analytics.studentPages.map((item,index)=><div key={item.studentName+item.sceneId+item.firstEnteredAt+index} className="border-b border-border py-2 text-xs">
+              <p className="font-medium">{item.studentName||'学生'} · 页面 {item.sceneId}</p>
+              <p className="mt-1 text-muted-foreground">停留 {Math.round(item.durationSeconds/60*10)/10} 分钟 · 访问 {item.visitCount} 次 · {item.completedAt?'已完成':'未完成'}</p>
+              <p className="text-muted-foreground">首次进入：{new Date(item.firstEnteredAt).toLocaleString()} {item.completedAt?'· 完成：'+new Date(item.completedAt).toLocaleString():''}</p>
+            </div>)}
+            {!analytics.studentPages.length?<p className="text-xs text-muted-foreground">暂无学生学习记录。</p>:null}
+          </div>
+        </div>
+      </div>
+    ):null}
   </section>;
 }
