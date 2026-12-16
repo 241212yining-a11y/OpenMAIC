@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 type SchoolClass={id:string;name:string;gradeLabel:string|null};
 type Edition={textbookEditionId:string;subjectName:string;gradeName:string;editionName:string;publisherName:string;textbookName:string;volumeName:string;courseTitle:string};
 type NodeRow={id:string;nodeCode:string;parentNodeId:string|null;nodeType:string;name:string;description:string|null;sortOrder:number;verifiedEvidenceCount:number;answeredCount:number;correctRate:number|string|null;scoredEvidenceCount:number;averageScoreRate:number|string|null;coveredStudents:number;provisionalEvidenceCount:number};
 type Edge={fromNodeId:string;toNodeId:string;relationType:string;fromNodeCode:string;fromNodeName:string;toNodeCode:string;toNodeName:string};
-type Report={textbookEdition:Record<string,string>;nodes:NodeRow[];relations:Edge[];summary:{activeStudentCount:number;studentsWithVerifiedEvidence:number;verifiedEvidenceCount:number;answeredEvidenceCount:number;nodesWithVerifiedEvidence:number;activeNodeCount:number};methodology:Record<string,string>};
+type Report={textbookEdition:Record<string,string>;nodes:NodeRow[];relations:Edge[];summary:{activeStudentCount:number;studentsWithVerifiedEvidence:number;studentEvidenceCoveragePercent:number|string|null;verifiedEvidenceCount:number;answeredEvidenceCount:number;nodesWithVerifiedEvidence:number;activeNodeCount:number};methodology:Record<string,string>};
 
 function number(value:number|string|null|undefined){if(value===null||value===undefined)return '—';const n=Number(value);return Number.isFinite(n)?n.toLocaleString(): '—';}
 function percent(value:number|string|null|undefined){if(value===null||value===undefined)return '暂无有效样本';const n=Number(value);return Number.isFinite(n)?n.toFixed(1)+'%':'暂无有效样本';}
@@ -60,7 +60,7 @@ export function ClassKnowledgeGraphAnalytics(){
     if(!report)return [];
     const children=new Map<string|null,NodeRow[]>();
     for(const n of report.nodes){const key=n.parentNodeId??null;const arr=children.get(key)??[];arr.push(n);children.set(key,arr);}
-    const render=(parent:string|null,depth:number):JSX.Element[]=>{
+    const render=(parent:string|null,depth:number):ReactElement[]=>{
       return (children.get(parent)??[]).map(n=><div key={n.id}>
         <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem_6rem] items-center gap-2 border-b border-border/60 py-2 text-sm" style={{paddingLeft:Math.min(depth,6)*16}}>
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="truncate font-medium">{n.name}</span><span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{nodeLabel(n.nodeType)}</span></div><p className="truncate text-[11px] text-muted-foreground">{n.nodeCode}</p></div>
@@ -98,12 +98,13 @@ export function ClassKnowledgeGraphAnalytics(){
       editions.length===0?<p className="py-8 text-center text-sm text-muted-foreground">该班级暂无已发布且绑定教材版本的课程。请先完成课程发布和教材版本绑定。</p>:
       !report?<p className="py-8 text-center text-sm text-muted-foreground">当前教材版本暂无可用分析数据。</p>:
       <>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <Metric label="教材知识节点" value={number(report.summary.activeNodeCount)}/>
           <Metric label="已有确认证据节点" value={number(report.summary.nodesWithVerifiedEvidence)}/>
           <Metric label="已确认学习证据" value={number(report.summary.verifiedEvidenceCount)}/>
           <Metric label="有效作答证据" value={number(report.summary.answeredEvidenceCount)}/>
           <Metric label="有证据学生" value={number(report.summary.studentsWithVerifiedEvidence)+' / '+number(report.summary.activeStudentCount)}/>
+          <Metric label="学生证据覆盖率" value={percent(report.summary.studentEvidenceCoveragePercent)}/>
         </div>
         <div className="mt-6 rounded-xl border border-border p-4">
           <h3 className="font-semibold">教材知识树</h3>
