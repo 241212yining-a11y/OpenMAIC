@@ -63,6 +63,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
                ON m.organization_id=cm.organization_id AND m.id=cm.membership_id
             WHERE cm.organization_id=$1 AND cm.class_id=$2 AND cm.member_type='student'
               AND m.role='student' AND m.status='active'
+              AND m.identity_source IN ('school_sso','school_sis','school_managed')
+              AND m.identity_issuer IS NOT NULL AND m.identity_subject IS NOT NULL AND m.identity_verified_at IS NOT NULL
             ORDER BY m.display_name NULLS LAST,m.id`,
           [actor.organization_id,classId]),
         getPool().query(
@@ -155,6 +157,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
               AND cm.membership_id=$4 AND cm.member_type='student'
             JOIN edu_memberships student ON student.organization_id=cm.organization_id
               AND student.id=cm.membership_id AND student.role='student' AND student.status='active'
+              AND student.identity_source IN ('school_sso','school_sis','school_managed')
+              AND student.identity_issuer IS NOT NULL AND student.identity_subject IS NOT NULL AND student.identity_verified_at IS NOT NULL
            WHERE s.organization_id=$1 AND s.class_id=$2 AND s.id=$3 AND s.status='open'
           ON CONFLICT(session_id,student_membership_id) DO UPDATE SET
             status=EXCLUDED.status,note=EXCLUDED.note,marked_by_membership_id=EXCLUDED.marked_by_membership_id,marked_at=now()
