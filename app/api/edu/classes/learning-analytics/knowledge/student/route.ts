@@ -133,6 +133,7 @@ export async function GET(request: Request) {
         pool.query(
           `WITH ranked AS (
              SELECT knowledge_node_id,occurred_at,is_correct,earned_score,total_score,
+                    COUNT(*) OVER(PARTITION BY knowledge_node_id)::int AS "verifiedEvidenceCount",
                     ROW_NUMBER() OVER(PARTITION BY knowledge_node_id ORDER BY occurred_at DESC,id DESC) AS rn
                FROM edu_learning_evidence
               WHERE organization_id=$1 AND class_id=$2 AND student_membership_id=$3
@@ -140,8 +141,8 @@ export async function GET(request: Request) {
            )
            SELECT knowledge_node_id AS "nodeId",occurred_at AS "lastEvidenceAt",
                   is_correct AS "lastIsCorrect",earned_score AS "lastEarnedScore",
-                  total_score AS "lastTotalScore"
-             FROM ranked WHERE rn=1`,
+                  total_score AS "lastTotalScore","verifiedEvidenceCount",rn
+             FROM ranked WHERE rn<=2`,
           [school.organization_id,classId,studentMembershipId,textbookEditionId],
         ),
         pool.query(
@@ -171,29 +172,62 @@ export async function GET(request: Request) {
           targetNodeName:edge.targetName,
           reason:'该前置知识点目前没有教师确认的学习证据；这表示尚未观察到证据，不代表学生没有掌握。',
         }));
+      const evidenceHistoryByNode = new Map<string,Array<Record<string,unknown>>>();
+      for (const row of latestEvidence.rows as Array<Record<string,unknown> & {nodeId:string}>) {
+        const history=evidenceHistoryByNode.get(row.nodeId)??[];
+        history.push(row);
+        evidenceHistoryByNode.set(row.nodeId,history);
+      }
       const latestByNode = new Map<string,Record<string,unknown>>(
-        (latestEvidence.rows as Array<Record<string,unknown> & {nodeId:string}>).map(row=>[row.nodeId,row]),
+        [...evidenceHistoryByNode.entries()].map(([nodeId,history])=>[nodeId,history[0]]),
       );
-      // Conservative teacher-facing interval suggestion. It is a scheduling heuristic,
-      // not a mastery classification or an autonomous student assignment.
-      const spacedPracticeCandidates = nodeRows.flatMap(node=>{
-        const latest=latestByNode.get(node.id);
+      // Schedule and trend are derived from append-only, teacher-verified evidence.
+      // Student task completion and review acceptance are deliberately not inputs.
+      const reviewSchedule = nodeRows.flatMap(node=>{
+        const history=evidenceHistoryByNode.get(node.id)??[];
+        const latest=history[0];
         if(!latest)return [];
         const recommendation=recommendSpacedPractice({
           isCorrect:typeof latest.lastIsCorrect==='boolean'?latest.lastIsCorrect:null,
           earnedScore:latest.lastEarnedScore===null?null:Number(latest.lastEarnedScore),
           totalScore:latest.lastTotalScore===null?null:Number(latest.lastTotalScore),
         });
-        if(!recommendation)return [];
+        const scoreRate=(row:Record<string,unknown>|undefined)=>{
+          if(!row||row.lastEarnedScore===null||row.lastTotalScore===null)return null;
+          const earned=Number(row.lastEarnedScore),total=Number(row.lastTotalScore);
+          return Number.isFinite(earned)&&Number.isFinite(total)&&total>0?earned/total*100:null;
+        };
+        const latestRate=scoreRate(latest),previousRate=scoreRate(history[1]);
+        const delta=latestRate!==null&&previousRate!==null?Math.round((latestRate-previousRate)*10)/10:null;
+        const intervalDays=recommendation?.intervalDays??null;
+        const lastAt=new Date(String(latest.lastEvidenceAt));
+        const nextAt=intervalDays!==null&&Number.isFinite(lastAt.getTime())
+          ?new Date(lastAt.getTime()+intervalDays*24*60*60*1000).toISOString():null;
         return [{
           nodeId:node.id,nodeCode:node.nodeCode,nodeName:node.name,
-          intervalDays:recommendation.intervalDays,
-          lastEvidenceAt:latest.lastEvidenceAt,
-          latestScoreRate:recommendation.scoreRate===null?null:Math.round(recommendation.scoreRate*1000)/10,
+          verifiedEvidenceCount:Number(latest.verifiedEvidenceCount??history.length),
+          lastEvidenceAt:latest.lastEvidenceAt,nextReviewAt:nextAt,intervalDays,
+          latestScoreRate:latestRate===null?null:Math.round(latestRate*10)/10,
+          previousScoreRate:previousRate===null?null:Math.round(previousRate*10)/10,
+          scoreRateDelta:delta,
           latestIsCorrect:latest.lastIsCorrect,
-          rationale:recommendation.rationale,
+          previousIsCorrect:history[1]?.lastIsCorrect??null,
+          rationale:recommendation?.rationale??'最近一条教师确认记录没有正确性或有效得分结果，暂不计算复习日期。',
         }];
-      }).sort((a,b)=>a.intervalDays-b.intervalDays);
+      }).sort((a,b)=>{
+        if(a.nextReviewAt===null)return 1;
+        if(b.nextReviewAt===null)return -1;
+        return a.nextReviewAt.localeCompare(b.nextReviewAt);
+      });
+      const spacedPracticeCandidates = reviewSchedule
+        .filter(item=>item.intervalDays!==null)
+        .map(item=>({
+          nodeId:item.nodeId,nodeCode:item.nodeCode,nodeName:item.nodeName,
+          intervalDays:item.intervalDays!,lastEvidenceAt:item.lastEvidenceAt,
+          latestScoreRate:item.latestScoreRate,latestIsCorrect:item.latestIsCorrect,
+          rationale:item.rationale,
+        }))
+        .sort((a,b)=>a.intervalDays-b.intervalDays);
       const reviewCandidates = nodeRows
         .filter(node=>node.scoreRate!==null && Number(node.scoredCount)>0)
         .sort((a,b)=>Number(a.scoreRate)-Number(b.scoreRate))
@@ -234,6 +268,7 @@ export async function GET(request: Request) {
         prerequisiteGaps,
         reviewCandidates,
         spacedPracticeCandidates,
+        reviewSchedule,
         recommendedSequence,
         summary:summary.rows[0],
         methodology:{
@@ -241,7 +276,7 @@ export async function GET(request: Request) {
           noEvidence:'没有证据表示尚未观察到已确认学习表现，不等于答错或未掌握。',
           path:'先修缺口仅表示前置节点无教师确认学习证据、目标节点已有证据；不是诊断性结论。',
           review:'复习候选按有效得分率从低到高排序；不设置未经教师确认的掌握率阈值。',
-          spacedPractice:'间隔建议仅根据最近一条 teacher_verified 证据给出：错误/得分率低于60%为1天，60%-80%为3天，其余为7天；无证据不生成建议。该规则仅供教师安排复习，不判定掌握，也不自动派发任务。',
+          spacedPractice:'复习日期按最近一条 teacher_verified 证据及固定间隔规则计算；证据次数和前后得分变化仅用于教师观察。日期为证据时间加间隔天数，不代表任务已发布或学生已完成。学生自评、任务提交和任务审核状态不参与计算。',
         },
       }),headers);
       response.headers.set('Cache-Control','private, no-store');
