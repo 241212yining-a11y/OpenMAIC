@@ -338,3 +338,12 @@ Product requirement: learning analytics must be organized by the actual Chinese 
 - Updated the teacher question-taxonomy workflow to list active catalog editions, explicitly bind a selected edition to the selected course version, and only then permit question-to-knowledge-node tagging.
 - These additions complete the software workflow from imported draft catalog to reviewed curriculum standard, reviewed textbook edition, course-version pinning and teacher-confirmed assessment mappings. They do not supply textbook data: authorized Chinese curriculum/textbook datasets still need to be imported and reviewed.
 - Migrations 015-016 have not been executed against a database. No build, typecheck, lint, automated test, or end-to-end UI/database validation has been run in this GitHub-only session.
+
+
+## Multi-knowledge-point teacher tagging controls
+
+- Expanded the teacher assessment-tagging workspace from one knowledge point to multiple edition-specific knowledge points (up to the API limit of 30), each with an explicit weight.
+- The UI calculates the total weight and blocks submission unless every mapping is complete, every weight is positive and no greater than 1, node IDs are unique, and the total equals 1 (100%). The API remains authoritative and repeats the validation.
+- Replaced free-form comma-separated taxonomy-code entry with controls sourced from active canonical tags. Question type is a single-choice dimension; ability, difficulty, cognitive level, error type, teaching activity and assessment method are selectable from their corresponding dictionary groups.
+- This remains a teacher-confirmed mapping workflow. No AI/vendor suggestion is promoted to verified evidence without explicit teacher action.
+- No build, typecheck, lint, database migration, automated test or browser end-to-end validation was run in this GitHub-only change.
