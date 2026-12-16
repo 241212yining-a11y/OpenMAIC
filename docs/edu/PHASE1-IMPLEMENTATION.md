@@ -404,3 +404,13 @@ Deployment requirements:
 - The student portal now displays released learning tasks, textbook/knowledge-point context, due dates and submission state. Teacher plan views display student-submitted responses for review.
 - Student submissions are explicitly self-reported and are not assessment evidence or mastery signals. They remain pending teacher review; no automatic score, error diagnosis, or knowledge-graph update is created.
 - Apply migration 019 after 001-018. Database migration, build, TypeScript, API integration and browser verification have not been run in this environment.
+
+
+### Teacher review and student resubmission (migration 020)
+
+- Migration 020 adds a teacher review state, teacher feedback, reviewer identity and review timestamp to individual learning-plan items. Existing student submissions are backfilled into the pending review queue.
+- Teachers can confirm a submitted task as reviewed/completed or return it for revision through `POST /api/edu/classes/[id]/learning-plans/[planId]/items/[itemId]/review`. The endpoint derives the school membership from the verified principal and checks tenant, active class and teacher membership before changing review state.
+- The student task inbox now displays teacher feedback and review state. A returned task can be edited and resubmitted; resubmission clears the previous review and returns the item to pending review.
+- Plan creation now supports a separate student-visible task instruction, distinct from private teacher notes.
+- Important evidence boundary: confirming a task is a workflow/completion decision only. It does not create a score, correct/incorrect result, error diagnosis, or `edu_learning_evidence` row. Only independently assessed work with an explicit teacher-verified assessment workflow may become formal learning evidence.
+- Apply migration 020 after 001-019. Database migration, build, TypeScript, API integration and browser verification have not been run in this environment.
