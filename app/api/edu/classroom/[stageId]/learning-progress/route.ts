@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { apiSuccess } from '@/lib/server/api-response';
 import { ownerApiError, ownerNotFound, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
+import { getOwnerScopedDocumentStore } from '@/lib/server/agent-runtime/owner-scoped-documents';
 import { getEduPool, sameOriginRequest } from '@/lib/server/edu/managed-accounts';
 import { resolveEduStageStudentAccess } from '@/lib/server/edu/classroom-access';
 import { MAX_COMMAND_BODY_BYTES, readJsonBody } from '@/lib/server/generation/run/input';
@@ -97,23 +98,27 @@ export async function POST(request:Request,{params}:{params:Promise<{stageId:str
           [access.organizationId,current.id,sceneId]);
         await pool.query(`UPDATE edu_student_course_learning_sessions SET last_activity_at=now() WHERE organization_id=$1 AND id=$2`,[access.organizationId,current.id]);
       }else if(parsed.data.action==='complete'){
-        const hasQuiz=await pool.query(
-          `SELECT 1 FROM edu_student_quiz_attempts WHERE organization_id=$1 AND student_membership_id=$2 AND stage_id=$3 AND scene_id=$4 LIMIT 1`,
-          [access.organizationId,membershipId,stageId,sceneId]);
-        const stageDoc=await pool.query(
+        const sceneProgress=await pool.query(
           `SELECT 1 FROM edu_student_scene_progress WHERE organization_id=$1 AND learning_session_id=$2 AND scene_id=$3`,
           [access.organizationId,current.id,sceneId]);
-        if(stageDoc.rowCount===0)return ownerApiError('SCENE_NOT_ENTERED',409,'请先打开本页再标记完成',headers);
-        // A quiz page can only be completed after a real server-recorded submission.
-        const attempts=await pool.query(
-          `SELECT 1 FROM edu_student_quiz_attempts WHERE organization_id=$1 AND student_membership_id=$2 AND stage_id=$3 AND scene_id=$4 LIMIT 1`,
-          [access.organizationId,membershipId,stageId,sceneId]);
-        if(hasQuiz.rowCount===0&&attempts.rowCount===0){
-          // Non-quiz pages have no attempt. The scene type is verified by the trusted course document in the viewer.
-          await pool.query(`UPDATE edu_student_scene_progress SET completed_at=COALESCE(completed_at,now()),last_heartbeat_at=now() WHERE organization_id=$1 AND learning_session_id=$2 AND scene_id=$3`,[access.organizationId,current.id,sceneId]);
-        }else{
-          await pool.query(`UPDATE edu_student_scene_progress SET completed_at=COALESCE(completed_at,now()),last_heartbeat_at=now() WHERE organization_id=$1 AND learning_session_id=$2 AND scene_id=$3`,[access.organizationId,current.id,sceneId]);
+        if(sceneProgress.rowCount===0)return ownerApiError('SCENE_NOT_ENTERED',409,'请先打开本页再标记完成',headers);
+        const document=access.ownerId?await (await getOwnerScopedDocumentStore(access.ownerId)).loadDocument(stageId):null;
+        const scene=document?.scenes.find(item=>item.id===sceneId);
+        if(!scene)return ownerNotFound(headers);
+        if(scene.type==='quiz'){
+          const attempt=await pool.query(
+            `SELECT 1 FROM edu_student_quiz_attempts
+              WHERE organization_id=$1 AND student_membership_id=$2 AND stage_id=$3 AND scene_id=$4
+                AND learning_session_id=$5 LIMIT 1`,
+            [access.organizationId,membershipId,stageId,sceneId,current.id]);
+          if(attempt.rowCount===0)return ownerApiError('QUIZ_NOT_SUBMITTED',409,'请先提交本页测验，再继续学习',headers);
         }
+        await pool.query(
+          `UPDATE edu_student_scene_progress SET completed_at=COALESCE(completed_at,now()),
+             total_duration_seconds=total_duration_seconds+LEAST(45,GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (now()-last_heartbeat_at)))::int)),
+             last_heartbeat_at=now()
+           WHERE organization_id=$1 AND learning_session_id=$2 AND scene_id=$3`,
+          [access.organizationId,current.id,sceneId]);
       }else if(parsed.data.action==='finish'){
         await pool.query(
           `UPDATE edu_student_course_learning_sessions SET status='completed',completed_at=COALESCE(completed_at,now()),last_activity_at=now(),
