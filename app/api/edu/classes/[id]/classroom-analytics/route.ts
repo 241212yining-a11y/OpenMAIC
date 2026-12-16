@@ -59,7 +59,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
       if(studentMembershipId){values.push(studentMembershipId);filters.push('s.student_membership_id=$'+values.length);}
       if(teacherSessionId){values.push(teacherSessionId);filters.push('s.teacher_session_id=$'+values.length);}
       if(dateFrom){values.push(dateFrom);filters.push('s.started_at >= $'+values.length+'::date');}
-      if(dateTo){values.push(dateTo);filters.push('s.started_at < ($'+values.length+'::date + interval \\'1 day\\')');}
+      if(dateTo){values.push(dateTo);filters.push('s.started_at < ($'+values.length+'::date + interval \'1 day\')');}
       const filter=filters.length?' AND '+filters.join(' AND '):'';
       const correctParam='$'+(values.length+1);
 
