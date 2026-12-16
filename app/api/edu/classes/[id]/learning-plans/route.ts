@@ -38,6 +38,7 @@ const schema=z.object({
     activityType:z.enum(['prerequisite_diagnostic','targeted_review','practice','teacher_observation']),
     plannedFor:z.string().date().nullable().optional(),
     teacherNote:z.string().trim().max(1000).default(''),
+    studentNote:z.string().trim().max(1000).default(''),
   }).strict()).min(1).max(50),
 }).strict().superRefine((v,ctx)=>{
   const ids=v.items.map(x=>x.nodeId);
@@ -147,9 +148,9 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
           const item=d.items[index];
           await client.query(
             `INSERT INTO edu_student_learning_plan_items
-              (organization_id,plan_id,textbook_edition_id,knowledge_node_id,sequence_number,activity_type,planned_for,teacher_note)
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-            [school.organization_id,planId,d.textbookEditionId,item.nodeId,index+1,item.activityType,item.plannedFor??null,item.teacherNote]);
+              (organization_id,plan_id,textbook_edition_id,knowledge_node_id,sequence_number,activity_type,planned_for,teacher_note,student_note)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+            [school.organization_id,planId,d.textbookEditionId,item.nodeId,index+1,item.activityType,item.plannedFor??null,item.teacherNote,item.studentNote]);
         }
         await client.query('COMMIT');
         const response=withOwnerResponseHeaders(apiSuccess({created:true,planId,itemCount:d.items.length,status:'active'}),headers);
