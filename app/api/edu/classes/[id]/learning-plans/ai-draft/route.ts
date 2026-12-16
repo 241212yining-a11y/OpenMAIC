@@ -94,8 +94,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
                 COUNT(ev.id)::int AS "verifiedEvidenceCount",
                 ROUND(AVG(ev.earned_score/NULLIF(ev.total_score,0))
                   FILTER(WHERE ev.earned_score IS NOT NULL AND ev.total_score>0)*100,1) AS "scoreRate",
-                COUNT(ev.id) FILTER(WHERE ev.is_correct IS FALSE)::int AS "incorrectCount",
-                MAX(ev.occurred_at) AS "lastEvidenceAt"
+                COUNT(ev.id) FILTER(WHERE ev.is_correct IS FALSE)::int AS "incorrectCount"
            FROM edu_knowledge_nodes n
            LEFT JOIN edu_learning_evidence ev ON ev.organization_id=$1 AND ev.class_id=$2
              AND ev.student_membership_id=$3 AND ev.textbook_edition_id=$4
