@@ -71,6 +71,9 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
                   'completionNote',i.completion_note,'completedAt',i.completed_at
                 ) ORDER BY i.sequence_number) FILTER(WHERE i.id IS NOT NULL),'[]'::jsonb) AS items
            FROM edu_student_learning_plans p
+           JOIN edu_class_members current_member ON current_member.organization_id=p.organization_id
+             AND current_member.class_id=p.class_id AND current_member.membership_id=p.student_membership_id
+             AND current_member.member_type='student'
            JOIN edu_memberships student ON student.organization_id=p.organization_id
              AND student.id=p.student_membership_id AND student.role='student' AND student.status='active'
              AND student.identity_source IN ('school_sso','school_sis','school_managed')
@@ -105,7 +108,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
         await client.query('BEGIN');
         const access=await client.query(
           `SELECT c.id AS class_id FROM edu_classes c
-            JOIN edu_class_members teacher ON teacher.organization_id=c.organization_id
+            LEFT JOIN edu_class_members teacher ON teacher.organization_id=c.organization_id
               AND teacher.class_id=c.id AND teacher.membership_id=$4 AND teacher.member_type='teacher'
             JOIN edu_class_members student_member ON student_member.organization_id=c.organization_id
               AND student_member.class_id=c.id AND student_member.membership_id=$5 AND student_member.member_type='student'
