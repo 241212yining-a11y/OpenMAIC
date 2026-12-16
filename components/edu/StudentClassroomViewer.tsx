@@ -421,10 +421,11 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
                   key={item.id}
                   type="button"
                   aria-current={selectedIndex === index ? 'page' : undefined}
+                  disabled={!paceSettings.allowFreeNavigation || (!paceSettings.allowForwardSkip && index > selectedIndex + 1)}
                   onClick={() => void navigateTo(index)}
                   className={
                     'w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ' +
-                    (selectedIndex === index ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')
+                    (selectedIndex === index ? 'bg-primary text-primary-foreground' : 'hover:bg-muted') + ((!paceSettings.allowFreeNavigation || (!paceSettings.allowForwardSkip && index > selectedIndex + 1)) ? ' cursor-not-allowed opacity-40' : '')
                   }
                 >
                   <span className="mr-2 text-xs opacity-70">{index + 1}.</span>
