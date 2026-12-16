@@ -10,6 +10,9 @@ type PlanItem = {
   plannedFor: string | null;
   status: 'planned' | 'completed' | 'skipped';
   completionNote: string | null;
+  studentStatus?: 'planned' | 'in_progress' | 'submitted';
+  studentResponse?: string | null;
+  studentSubmittedAt?: string | null;
 };
 
 export function LearningPlanExecution({
@@ -88,6 +91,12 @@ export function LearningPlanExecution({
               {item.status === 'planned' ? '待执行' : item.status === 'completed' ? '已完成' : '已跳过'}
             </span>
           </div>
+          {item.studentStatus === 'submitted' ? (
+            <div className="mt-2 rounded-lg border border-border bg-muted/20 p-3">
+              <p className="text-xs font-medium">学生已提交反馈{item.studentSubmittedAt ? ' · ' + new Date(item.studentSubmittedAt).toLocaleString() : ''}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm">{item.studentResponse}</p>
+            </div>
+          ) : null}
           {item.status === 'planned' ? (
             <>
               <textarea
