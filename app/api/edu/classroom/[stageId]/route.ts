@@ -46,6 +46,18 @@ function toStudentDocument(document: AppDocument) {
         };
       }
 
+      if (scene.type === 'interactive' && scene.content.type === 'interactive') {
+        return {
+          ...base,
+          type: 'interactive',
+          content: {
+            type: 'interactive',
+            html: scene.content.html,
+            url: scene.content.url,
+          },
+        };
+      }
+
       if (scene.type === 'quiz' && scene.content.type === 'quiz') {
         return {
           ...base,
