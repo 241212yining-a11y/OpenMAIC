@@ -37,7 +37,12 @@ async function resolveActor(principal: OwnerPrincipal): Promise<Actor | null> {
 }
 const uuid = z.string().uuid();
 const commandSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('create'), courseId: uuid, title: z.string().trim().min(1).max(160) }).strict(),
+  z.object({
+    action: z.literal('create'), courseId: uuid, title: z.string().trim().min(1).max(160),
+    allowForwardSkip: z.boolean().default(true),
+    allowFreeNavigation: z.boolean().default(true),
+    requireQuizCompletion: z.boolean().default(false),
+  }).strict(),
   z.object({ action: z.enum(['start','pause','resume','end']), sessionId: uuid }).strict(),
 ]);
 async function canManageClass(actor: Actor, classId: string) {
@@ -61,7 +66,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       if (!await canManageClass(actor,classId)) return ownerNotFound(headers);
       const result = await getPool().query(
         `SELECT s.id,s.course_id AS "courseId",s.native_stage_id AS "stageId",s.title,s.status,
-                s.started_at AS "startedAt",s.ended_at AS "endedAt",s.created_at AS "createdAt",
+                 s.started_at AS "startedAt",s.ended_at AS "endedAt",s.created_at AS "createdAt",
+                s.allow_forward_skip AS "allowForwardSkip",
+                s.allow_free_navigation AS "allowFreeNavigation",
+                s.require_quiz_completion AS "requireQuizCompletion",
                 c.title AS "courseTitle"
            FROM edu_live_classroom_sessions s
            JOIN edu_courses c ON c.organization_id=s.organization_id AND c.id=s.course_id
@@ -106,9 +114,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         const created = await getPool().query(
           `WITH new_session AS (
              INSERT INTO edu_live_classroom_sessions
-               (organization_id,class_id,course_id,native_stage_id,title,created_by_membership_id)
-             VALUES($1,$2,$3,$4,$5,$6)
-             RETURNING id,organization_id,class_id,course_id,native_stage_id,title,status,created_at
+               (organization_id,class_id,course_id,native_stage_id,title,created_by_membership_id,
+                allow_forward_skip,allow_free_navigation,require_quiz_completion)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+             RETURNING id,organization_id,class_id,course_id,native_stage_id,title,status,created_at,
+                       allow_forward_skip,allow_free_navigation,require_quiz_completion
            ), audit AS (
              INSERT INTO edu_live_classroom_events(organization_id,class_id,session_id,event_type,actor_membership_id)
              SELECT organization_id,class_id,id,'created',$6 FROM new_session
@@ -116,7 +126,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
            )
            SELECT s.id,s.course_id AS "courseId",s.native_stage_id AS "stageId",s.title,s.status,s.created_at AS "createdAt"
              FROM new_session s JOIN audit a ON a.session_id=s.id`,
-          [actor.organization_id,classId,parsed.data.courseId,course.rows[0].native_stage_id,parsed.data.title,actor.id],
+          [actor.organization_id,classId,parsed.data.courseId,course.rows[0].native_stage_id,parsed.data.title,actor.id,
+           parsed.data.allowForwardSkip,parsed.data.allowFreeNavigation,parsed.data.requireQuizCompletion],
         );
         return withOwnerResponseHeaders(apiSuccess({ session: created.rows[0] }),headers);
       }
