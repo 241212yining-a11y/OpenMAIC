@@ -394,3 +394,13 @@ Deployment requirements:
 - The teacher learning-path UI now exposes per-item execution controls and refreshes the plan list after a successful update.
 - This records teacher execution feedback only. It does not itself create student-facing tasks, generate new assessment evidence, or infer mastery from completion.
 - Database migrations and application tests/build have not been executed in this environment; deploy only after applying migrations 017-018 and running the repository's checks in a configured environment.
+
+
+### Student learning task release and submission (migration 019)
+
+- Teachers/admins explicitly release an active individual learning plan through `POST /api/edu/classes/[id]/learning-plans/[planId]/publish`. Draft plans remain invisible to students until this action succeeds.
+- The student task inbox is available at `GET /api/edu/student/learning-tasks`; the server derives the student membership from the verified host principal and requires an active trusted school identity and current class membership.
+- Students submit a written response/reflection through `POST /api/edu/student/learning-tasks`. The API accepts only an item ID and response body; it derives the student and tenant from the authenticated principal.
+- The student portal now displays released learning tasks, textbook/knowledge-point context, due dates and submission state. Teacher plan views display student-submitted responses for review.
+- Student submissions are explicitly self-reported and are not assessment evidence or mastery signals. They remain pending teacher review; no automatic score, error diagnosis, or knowledge-graph update is created.
+- Apply migration 019 after 001-018. Database migration, build, TypeScript, API integration and browser verification have not been run in this environment.
