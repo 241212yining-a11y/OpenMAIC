@@ -22,7 +22,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
   const [requireQuizCompletion,setRequireQuizCompletion]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const [analytics,setAnalytics]=useState<{sessions:Array<{learningSessionId:string;studentMembershipId:string;courseTitle:string;studentName:string;status:'in_progress'|'completed';startedAt:string;completedAt:string|null;totalDurationSeconds:number;visitedPageCount:number}>;pageSummary:Array<{sceneId:string;sceneTitle:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;sceneTitle:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;lastEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;gradedCount:number;correctCount:number;accuracyPercent:number|null}>}|null>(null);
+  const [analytics,setAnalytics]=useState<{sessions:Array<{learningSessionId:string;studentMembershipId:string;courseTitle:string;studentName:string;status:'in_progress'|'completed';startedAt:string;completedAt:string|null;totalDurationSeconds:number;visitedPageCount:number}>;pageSummary:Array<{sceneId:string;sceneTitle:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;sceneTitle:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;lastEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;gradedCount:number;correctCount:number;accuracyPercent:number|null}>;studentOptions:Array<{studentMembershipId:string;studentName:string}>}|null>(null);
   const [analyticsCourseId,setAnalyticsCourseId]=useState('');
   const [analyticsStudentId,setAnalyticsStudentId]=useState('');
   const [analyticsDateFrom,setAnalyticsDateFrom]=useState('');
@@ -96,7 +96,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
         <div className="grid gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-4">
           <label className="text-xs">学生
             <select value={analyticsStudentId} onChange={e=>setAnalyticsStudentId(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2">
-              <option value="">全部学生</option>{Array.from(new Map(analytics.sessions.map(item=>[item.studentMembershipId,item])).values()).map(item=><option key={item.studentMembershipId} value={item.studentMembershipId}>{item.studentName||'学生'}</option>)}
+              <option value="">全部学生</option>{analytics.studentOptions.map(item=><option key={item.studentMembershipId} value={item.studentMembershipId}>{item.studentName||'学生'}</option>)}
             </select>
           </label>
           <label className="text-xs">开始日期
