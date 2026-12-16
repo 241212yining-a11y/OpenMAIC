@@ -26,12 +26,18 @@ function pct(value: number | string | null | undefined) {
   return Number.isFinite(n) ? n.toFixed(1) + '%' : '暂无有效样本';
 }
 
-export function StudentKnowledgeLearningPath({ classId, editionId }: { classId: string; editionId: string }) {
+export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: { classId: string; editionId: string; courseId: string }) {
   const [students,setStudents] = useState<Student[]>([]);
   const [studentId,setStudentId] = useState('');
   const [report,setReport] = useState<PathReport|null>(null);
   const [loading,setLoading] = useState(false);
   const [error,setError] = useState('');
+  const [planTitle,setPlanTitle] = useState('个性化知识点复习计划');
+  const [planDate,setPlanDate] = useState('');
+  const [planNote,setPlanNote] = useState('');
+  const [savingPlan,setSavingPlan] = useState(false);
+  const [planMessage,setPlanMessage] = useState('');
+  const [plans,setPlans] = useState<Array<{id:string;title:string;status:string;items:Array<{nodeName:string;activityType:string;plannedFor:string|null;status:string}>}>>([]);
 
   useEffect(()=>{
     let active=true;
@@ -57,6 +63,42 @@ export function StudentKnowledgeLearningPath({ classId, editionId }: { classId: 
       .finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
   },[classId,editionId,studentId]);
+
+  useEffect(()=>{
+    let active=true;
+    setPlans([]);
+    if(!classId||!studentId)return;
+    const qs=new URLSearchParams({studentMembershipId:studentId});
+    void fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/learning-plans?'+qs.toString(),{cache:'no-store'})
+      .then(async r=>{const p=await r.json();if(!r.ok)throw new Error(p?.error?.message||'读取学习计划失败');return p.data??p;})
+      .then(d=>{if(active)setPlans(d.plans??[]);})
+      .catch(e=>{if(active)setPlanMessage(e instanceof Error?e.message:'读取学习计划失败');});
+    return ()=>{active=false;};
+  },[classId,studentId]);
+
+  async function createPlan(){
+    if(!report||!studentId||!courseId||!report.recommendedSequence.length)return;
+    setSavingPlan(true);setPlanMessage('');
+    try{
+      const items=report.recommendedSequence.map(step=>({
+        nodeId:step.nodeId,
+        activityType:step.stepType==='prerequisite_check'?'prerequisite_diagnostic':'targeted_review',
+        plannedFor:planDate||null,
+        teacherNote:step.reason,
+      }));
+      const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/learning-plans',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({studentMembershipId:studentId,courseId,textbookEditionId:editionId,title:planTitle,teacherNote:planNote,items}),
+      });
+      const payload=await response.json();
+      if(!response.ok)throw new Error(payload?.error?.message||'创建学习计划失败');
+      setPlanMessage('学习计划已保存，教师可按计划组织诊断和复习。');
+      const qs=new URLSearchParams({studentMembershipId:studentId});
+      const refreshed=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/learning-plans?'+qs.toString(),{cache:'no-store'});
+      const data=await refreshed.json();if(refreshed.ok)setPlans(data.data?.plans??data.plans??[]);
+    }catch(e){setPlanMessage(e instanceof Error?e.message:'创建学习计划失败');}
+    finally{setSavingPlan(false);}
+  }
 
   if(!classId||!editionId)return null;
   return <section className="mt-6 rounded-xl border border-border p-4">
@@ -88,6 +130,21 @@ export function StudentKnowledgeLearningPath({ classId, editionId }: { classId: 
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-background text-xs font-semibold">{index+1}</span>
             <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium">{step.nodeName}</span><span className="rounded bg-background px-2 py-0.5 text-[10px] text-muted-foreground">{step.stepType==='prerequisite_check'?'前置知识诊断':'复习候选'}</span>{step.scoreRate!==undefined?<span className="text-xs tabular-nums text-muted-foreground">得分率 {pct(step.scoreRate)}</span>:null}</div><p className="mt-1 text-xs text-muted-foreground">{step.nodeCode} · {step.reason}</p></div>
           </li>)}</ol>:<p className="py-4 text-sm text-muted-foreground">当前没有足够的教师确认得分证据生成顺序。可先安排课堂观察或测验。</p>}
+        </div>
+        <div className="mt-5 rounded-lg border border-border p-3">
+          <h4 className="font-medium">保存为教师个性化复习计划</h4>
+          <p className="mt-1 text-xs text-muted-foreground">将上方建议学习顺序转成班级私有的教师计划；保存前可修改标题、日期和教学备注。系统不会自动向学生派发任务。</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-medium">计划名称<input value={planTitle} onChange={e=>setPlanTitle(e.target.value)} maxLength={160} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/></label>
+            <label className="text-xs font-medium">计划复习日期<input type="date" value={planDate} onChange={e=>setPlanDate(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/></label>
+            <label className="text-xs font-medium sm:col-span-2">教师教学备注<textarea value={planNote} onChange={e=>setPlanNote(e.target.value)} maxLength={2000} rows={2} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="可填写课堂诊断方式、分层要求或注意事项"/></label>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" onClick={createPlan} disabled={savingPlan||!courseId||!report.recommendedSequence.length} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{savingPlan?'正在保存…':'教师确认并保存学习计划'}</button>{!courseId?<span className="text-xs text-muted-foreground">缺少已发布课程关联，暂不能保存。</span>:null}</div>
+          {planMessage?<p role="status" className="mt-2 text-xs text-muted-foreground">{planMessage}</p>:null}
+        </div>
+        <div className="mt-5 rounded-lg border border-border p-3">
+          <h4 className="font-medium">已保存的个性化计划</h4>
+          {plans.length?<div className="mt-3 space-y-2">{plans.map(plan=><div key={plan.id} className="rounded-lg bg-muted/30 p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-medium">{plan.title}</span><span className="text-xs text-muted-foreground">{plan.status==='active'?'进行中':plan.status}</span></div><p className="mt-1 text-xs text-muted-foreground">{plan.items.length} 个知识点安排</p><ul className="mt-2 space-y-1">{plan.items.map(item=><li key={item.nodeName+'-'+item.activityType} className="text-xs text-muted-foreground">{item.nodeName} · {item.activityType==='prerequisite_diagnostic'?'前置诊断':'针对性复习'}{item.plannedFor?' · '+item.plannedFor:''}</li>)}</ul></div>)}</div>:<p className="py-3 text-xs text-muted-foreground">该学生目前没有已保存的个性化学习计划。</p>}
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
           <div className="rounded-lg bg-muted/20 p-3">
