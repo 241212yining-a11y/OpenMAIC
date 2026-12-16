@@ -1,0 +1,95 @@
+'use client';
+
+import { useState } from 'react';
+
+type PlanItem = {
+  id: string;
+  nodeName: string;
+  nodeCode: string;
+  activityType: string;
+  plannedFor: string | null;
+  status: 'planned' | 'completed' | 'skipped';
+  completionNote: string | null;
+};
+
+export function LearningPlanExecution({
+  classId,
+  planId,
+  items,
+  onUpdated,
+}: {
+  classId: string;
+  planId: string;
+  items: PlanItem[];
+  onUpdated: () => void;
+}) {
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState('');
+  const [message, setMessage] = useState('');
+
+  async function record(itemId: string, status: 'completed' | 'skipped') {
+    setSaving(itemId);
+    setMessage('');
+    try {
+      const response = await fetch(
+        '/api/edu/classes/' + encodeURIComponent(classId) +
+          '/learning-plans/' + encodeURIComponent(planId) +
+          '/items/' + encodeURIComponent(itemId),
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status, completionNote: notes[itemId] ?? '' }),
+        },
+      );
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error?.message || '记录计划执行情况失败');
+      setMessage(status === 'completed' ? '已记录完成。' : '已记录跳过。');
+      onUpdated();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '记录计划执行情况失败');
+    } finally {
+      setSaving('');
+    }
+  }
+
+  return (
+    <div className="mt-3 space-y-2">
+      {items.map((item) => (
+        <div key={item.id} className="rounded-lg border border-border bg-background p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium">
+              {item.nodeName} · {item.activityType === 'prerequisite_diagnostic' ? '前置诊断' : item.activityType === 'teacher_observation' ? '教师观察' : item.activityType === 'practice' ? '练习' : '针对性复习'}
+              {item.plannedFor ? ' · ' + item.plannedFor : ''}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {item.status === 'planned' ? '待执行' : item.status === 'completed' ? '已完成' : '已跳过'}
+            </span>
+          </div>
+          {item.status === 'planned' ? (
+            <>
+              <textarea
+                value={notes[item.id] ?? ''}
+                onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))}
+                maxLength={2000}
+                rows={2}
+                className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-xs"
+                placeholder="执行反馈（可选）：课堂表现、诊断结果或后续安排"
+              />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" disabled={!!saving} onClick={() => void record(item.id, 'completed')} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">
+                  {saving === item.id ? '保存中…' : '标记完成'}
+                </button>
+                <button type="button" disabled={!!saving} onClick={() => void record(item.id, 'skipped')} className="rounded-lg border border-border px-3 py-1.5 text-xs disabled:opacity-50">
+                  标记跳过
+                </button>
+              </div>
+            </>
+          ) : item.completionNote ? (
+            <p className="mt-2 text-xs text-muted-foreground">执行反馈：{item.completionNote}</p>
+          ) : null}
+        </div>
+      ))}
+      {message ? <p role="status" className="text-xs text-muted-foreground">{message}</p> : null}
+    </div>
+  );
+}
