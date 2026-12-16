@@ -200,9 +200,6 @@ export async function GET(request: Request) {
         history.push(row);
         scoreHistoryByNode.set(row.nodeId,history);
       }
-      const latestByNode = new Map<string,Record<string,unknown>>(
-        [...evidenceHistoryByNode.entries()].map(([nodeId,history])=>[nodeId,history[0]]),
-      );
       // Schedule and trend are derived from append-only, teacher-verified evidence.
       // Student task completion and review acceptance are deliberately not inputs.
       const reviewSchedule = nodeRows.flatMap(node=>{
