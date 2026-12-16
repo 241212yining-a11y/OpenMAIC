@@ -4,6 +4,7 @@ import { SchoolCourseLibrary } from '@/components/edu/SchoolCourseLibrary';
 import { ClassManagement } from '@/components/edu/ClassManagement';
 import { TeacherQuizReviewCenter } from '@/components/edu/TeacherQuizReviewCenter';
 import { ClassLearningAnalytics } from '@/components/edu/ClassLearningAnalytics';
+import { ClassKnowledgeGraphAnalytics } from '@/components/edu/ClassKnowledgeGraphAnalytics';
 import { TeacherPaperAnalysisJobs } from '@/components/edu/TeacherPaperAnalysisJobs';
 import { TeacherAssessmentTaxonomy } from '@/components/edu/TeacherAssessmentTaxonomy';
 
@@ -42,6 +43,7 @@ export default function TeacherWorkbenchPage() {
         <TeacherAssessmentTaxonomy />
         <TeacherPaperAnalysisJobs />
         <ClassLearningAnalytics />
+        <ClassKnowledgeGraphAnalytics />
       </div>
     </main>
   );
