@@ -384,3 +384,13 @@ Deployment requirements:
 - Apply migrations 017 and 018 after 001-016 using the approved database migration process.
 - Ensure the platform taxonomy contains active `error_type` tags before teachers can confirm error classifications. This release deliberately does not fabricate a national error taxonomy.
 - These changes have been committed to `openmaic-edu`; database migrations, production data, TypeScript/build and browser workflows have not been executed or validated in this environment.
+
+
+### Learning plan execution lifecycle
+
+- Added a teacher-only item execution endpoint at `PATCH /api/edu/classes/[id]/learning-plans/[planId]/items/[itemId]`.
+- Teachers can record an item as completed or skipped and attach an optional execution note; pending items cannot be submitted twice.
+- The server derives the school membership from the verified request principal, verifies active class access and the student's trusted school identity, locks the plan during updates, and closes the plan when no pending items remain.
+- The teacher learning-path UI now exposes per-item execution controls and refreshes the plan list after a successful update.
+- This records teacher execution feedback only. It does not itself create student-facing tasks, generate new assessment evidence, or infer mastery from completion.
+- Database migrations and application tests/build have not been executed in this environment; deploy only after applying migrations 017-018 and running the repository's checks in a configured environment.
