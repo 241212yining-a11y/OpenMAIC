@@ -92,6 +92,10 @@ export async function GET(request: Request) {
               (SELECT COUNT(*)::int FROM edu_class_members cm
                 WHERE cm.organization_id=$1 AND cm.class_id=$2 AND cm.member_type='student') AS "activeStudentCount",
               COUNT(DISTINCT e.student_membership_id)::int AS "studentsWithVerifiedEvidence",
+              ROUND(COUNT(DISTINCT e.student_membership_id)::numeric /
+                NULLIF((SELECT COUNT(*) FROM edu_class_members cm
+                  WHERE cm.organization_id=$1 AND cm.class_id=$2 AND cm.member_type='student'),0)*100,1)
+                AS "studentEvidenceCoveragePercent",
               COUNT(e.id)::int AS "verifiedEvidenceCount",
               COUNT(e.id) FILTER (WHERE e.is_correct IS NOT NULL)::int AS "answeredEvidenceCount",
               COUNT(DISTINCT e.knowledge_node_id)::int AS "nodesWithVerifiedEvidence",
