@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS edu_attendance_sessions (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (organization_id, id),
   FOREIGN KEY (organization_id, class_id) REFERENCES edu_classes(organization_id,id) ON DELETE CASCADE,
-  FOREIGN KEY (organization_id, course_id) REFERENCES edu_courses(organization_id,id) ON DELETE SET NULL,
+  FOREIGN KEY (organization_id, course_id) REFERENCES edu_courses(organization_id,id) ON DELETE RESTRICT,
   FOREIGN KEY (organization_id, created_by_membership_id) REFERENCES edu_memberships(organization_id,id),
   FOREIGN KEY (organization_id, closed_by_membership_id) REFERENCES edu_memberships(organization_id,id)
 );
