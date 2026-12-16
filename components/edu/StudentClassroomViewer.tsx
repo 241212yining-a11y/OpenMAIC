@@ -71,7 +71,8 @@ function SlideScene({ scene }: { scene: StudentScene }) {
 
 function InteractiveScene({ scene }: { scene: StudentScene }) {
   const html=typeof scene.content.html==='string'?scene.content.html:'';
-  const url=typeof scene.content.url==='string'?scene.content.url:'';
+  const rawUrl=typeof scene.content.url==='string'?scene.content.url:'';
+  const url=/^https?:\/\//i.test(rawUrl)?rawUrl:'';
   if(!html&&!url)return <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">互动内容暂不可用。</div>;
   return <div className="mx-auto w-full overflow-hidden rounded-xl border border-border bg-white shadow-sm" style={{height:'min(72vh,820px)'}}>
     <iframe
