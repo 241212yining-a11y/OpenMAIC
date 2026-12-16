@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { LearningPlanExecution } from '@/components/edu/LearningPlanExecution';
+import { StudentGrowthArchive } from '@/components/edu/StudentGrowthArchive';
 
 type Student = { studentMembershipId: string; studentName: string | null };
 type Node = {
@@ -196,6 +197,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
           <Metric label="有证据知识点" value={String(report.summary.nodesWithEvidence)}/>
           <Metric label="最近学习活动" value={report.summary.lastActivityAt?new Date(report.summary.lastActivityAt).toLocaleDateString():'暂无'}/>
         </div>
+        <StudentGrowthArchive classId={classId} editionId={editionId} studentId={studentId}/>
         <div className="mt-5 rounded-lg border border-border p-3">
           <h4 className="font-medium">建议学习顺序（教师确认后安排）</h4>
           <p className="mt-1 text-xs text-muted-foreground">先对缺少证据的前置知识进行诊断或补充观察，再处理得分率排序靠前的复习候选；系统不自动判定学生未掌握。</p>
