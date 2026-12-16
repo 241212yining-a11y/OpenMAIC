@@ -25,6 +25,9 @@ export async function GET(request: Request,{params}:{params:Promise<{stageId:str
       if(!access?.isStudent||!access.allowed)return ownerNotFound(headers);
       const result=await getPool().query(
         `SELECT s.id,s.title,s.status,s.started_at AS "startedAt",s.ended_at AS "endedAt",
+                s.allow_forward_skip AS "allowForwardSkip",
+                s.allow_free_navigation AS "allowFreeNavigation",
+                s.require_quiz_completion AS "requireQuizCompletion",
                 c.title AS "courseTitle"
            FROM edu_live_classroom_sessions s
            JOIN edu_courses c ON c.organization_id=s.organization_id AND c.id=s.course_id
