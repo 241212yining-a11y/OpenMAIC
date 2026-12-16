@@ -10,7 +10,7 @@ type LiveSession = {
 };
 
 const statusText: Record<LiveSession['status'],string> = {
-  draft: '待开课', live: '正在上课', paused: '课堂已暂停', ended: '已结束',
+  draft: '待启用', live: '教学安排进行中', paused: '教师组织已暂停', ended: '本次安排已结束',
 };
 
 export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;courses:CourseOption[]}) {
