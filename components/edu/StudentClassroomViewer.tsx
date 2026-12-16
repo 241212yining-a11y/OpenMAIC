@@ -465,10 +465,15 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
             {scene?.type === 'slide' ? <SlideScene scene={scene} /> : null}
             {scene?.type === 'quiz' && learningSessionId ? <QuizScene scene={scene} stageId={stageId} learningSessionId={learningSessionId} onSubmitted={()=>setCompletedQuizScenes(current=>current.includes(scene.id)?current:[...current,scene.id])} /> : null}
             {selectedIndex===scenes.length-1&&learningSessionId?(
-              <button type="button" onClick={()=>void fetch('/api/edu/classroom/'+encodeURIComponent(stageId)+'/learning-progress',{
-                method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-                body:JSON.stringify({action:'finish',learningSessionId}),
-              }).then(r=>{if(r.ok)router.push('/edu/student');})}
+              <button type="button" onClick={()=>void (async()=>{
+                const sceneDone=await completeCurrentScene();
+                if(scene?.type==='quiz'&&paceSettings.requireQuizCompletion&&!sceneDone)return;
+                const response=await fetch('/api/edu/classroom/'+encodeURIComponent(stageId)+'/learning-progress',{
+                  method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+                  body:JSON.stringify({action:'finish',learningSessionId}),
+                });
+                if(response.ok)router.push('/edu/student');
+              })()}
                 className="mt-5 rounded-lg bg-primary px-5 py-3 text-sm font-medium text-primary-foreground">完成本次学习</button>
             ):null}
             {scene && scene.type !== 'slide' && scene.type !== 'quiz' ? (
