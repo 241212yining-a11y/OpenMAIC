@@ -39,6 +39,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
       const values=[actor.organization_id,classId,...(courseId?[courseId]:[])];
       const filter=courseId?' AND s.course_id=$3':'';
       const filterA=courseId?' AND a.course_id=$3':'';
+      const correctParam=courseId?'$4':'$3';
       const [sessions,pages,students,questions]=await Promise.all([
         pool.query(
           'SELECT s.id AS "learningSessionId",s.course_id AS "courseId",c.title AS "courseTitle",m.display_name AS "studentName",s.status,s.started_at AS "startedAt",s.completed_at AS "completedAt",s.total_duration_seconds AS "totalDurationSeconds",(SELECT COUNT(*)::int FROM edu_student_scene_progress p WHERE p.organization_id=s.organization_id AND p.learning_session_id=s.id) AS "visitedPageCount" FROM edu_student_course_learning_sessions s JOIN edu_courses c ON c.organization_id=s.organization_id AND c.id=s.course_id JOIN edu_memberships m ON m.organization_id=s.organization_id AND m.id=s.student_membership_id WHERE s.organization_id=$1 AND s.class_id=$2'+filter+' ORDER BY s.started_at DESC LIMIT 500',values),
@@ -47,7 +48,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
         pool.query(
           'SELECT m.display_name AS "studentName",p.scene_id AS "sceneId",p.first_entered_at AS "firstEnteredAt",p.last_entered_at AS "lastEnteredAt",p.completed_at AS "completedAt",p.total_duration_seconds AS "durationSeconds",p.visit_count AS "visitCount",s.started_at AS "learningStartedAt",s.completed_at AS "learningCompletedAt",c.title AS "courseTitle" FROM edu_student_scene_progress p JOIN edu_student_course_learning_sessions s ON s.organization_id=p.organization_id AND s.id=p.learning_session_id JOIN edu_memberships m ON m.organization_id=p.organization_id AND m.id=p.student_membership_id JOIN edu_courses c ON c.organization_id=p.organization_id AND c.id=p.course_id WHERE p.organization_id=$1 AND p.class_id=$2'+filter+' ORDER BY p.last_entered_at DESC LIMIT 1000',values),
         pool.query(
-          "SELECT a.scene_id AS \"sceneId\",q.question_id AS \"questionId\",COUNT(*)::int AS \"attemptCount\",COUNT(*) FILTER(WHERE q.status=$4)::int AS \"correctCount\",ROUND(COUNT(*) FILTER(WHERE q.status=$4)::numeric*100/NULLIF(COUNT(*),0),1) AS \"accuracyPercent\" FROM edu_student_quiz_attempts a CROSS JOIN LATERAL jsonb_to_recordset(a.objective_results) AS q(question_id text,status text) WHERE a.organization_id=$1 AND a.class_id=$2"+filterA+" GROUP BY a.scene_id,q.question_id ORDER BY a.scene_id,q.question_id LIMIT 1000",
+          "SELECT a.scene_id AS \"sceneId\",q.question_id AS \"questionId\",COUNT(*)::int AS \"attemptCount\",COUNT(*) FILTER(WHERE q.status=${correctParam})::int AS \"correctCount\",ROUND(COUNT(*) FILTER(WHERE q.status=$4)::numeric*100/NULLIF(COUNT(*),0),1) AS \"accuracyPercent\" FROM edu_student_quiz_attempts a CROSS JOIN LATERAL jsonb_to_recordset(a.objective_results) AS q(question_id text,status text) WHERE a.organization_id=$1 AND a.class_id=$2"+filterA+" GROUP BY a.scene_id,q.question_id ORDER BY a.scene_id,q.question_id LIMIT 1000",
           [...values,'correct']),
 
       ]);
