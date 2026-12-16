@@ -322,6 +322,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
   }
   async function navigateTo(index:number){
     if(index<0||index>=scenes.length||index===selectedIndex)return;
+    if(index>selectedIndex&&scene?.type==='quiz'&&paceSettings.requireQuizCompletion&&!completedQuizScenes.includes(scene.id))return;
     if(index>selectedIndex+1&&!paceSettings.allowForwardSkip)return;
     if(index>selectedIndex&&!paceSettings.allowForwardSkip){
       if(scene?.type==='quiz'&&paceSettings.requireQuizCompletion&&!completedQuizScenes.includes(scene.id))return;
@@ -396,11 +397,11 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
                   key={item.id}
                   type="button"
                   aria-current={selectedIndex === index ? 'page' : undefined}
-                  disabled={!paceSettings.allowFreeNavigation || (!paceSettings.allowForwardSkip && index > selectedIndex + 1)}
+                  disabled={!paceSettings.allowFreeNavigation || (!paceSettings.allowForwardSkip && index > selectedIndex + 1) || (paceSettings.requireQuizCompletion && scene?.type === 'quiz' && !completedQuizScenes.includes(scene.id) && index > selectedIndex)}
                   onClick={() => void navigateTo(index)}
                   className={
                     'w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ' +
-                    (selectedIndex === index ? 'bg-primary text-primary-foreground' : 'hover:bg-muted') + ((!paceSettings.allowFreeNavigation || (!paceSettings.allowForwardSkip && index > selectedIndex + 1)) ? ' cursor-not-allowed opacity-40' : '')
+                    (selectedIndex === index ? 'bg-primary text-primary-foreground' : 'hover:bg-muted') + ((!paceSettings.allowFreeNavigation || (!paceSettings.allowForwardSkip && index > selectedIndex + 1) || (paceSettings.requireQuizCompletion && scene?.type === 'quiz' && !completedQuizScenes.includes(scene.id) && index > selectedIndex)) ? ' cursor-not-allowed opacity-40' : '')
                   }
                 >
                   <span className="mr-2 text-xs opacity-70">{index + 1}.</span>
