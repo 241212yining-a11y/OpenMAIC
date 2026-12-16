@@ -306,7 +306,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
     let active=true;
     startRequested.current = true;
     void fetch('/api/edu/classroom/' + encodeURIComponent(stageId) + '/learning-progress', {
-      method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action:'start'}),
+      method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(new URLSearchParams(window.location.search).get('resumeSessionId')?{action:'resume',learningSessionId:new URLSearchParams(window.location.search).get('resumeSessionId')}:{action:'start'}),
     }).then(async response => {
       const body=await response.json();
       if(!response.ok)throw new Error(body?.error?.message||'学习记录初始化失败');
@@ -314,6 +314,11 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
       if(!active)return;
       setLearningSessionId(data.learningSession?.id||'');
       setPaceSettings(data.settings||{allowForwardSkip:true,allowFreeNavigation:true,requireQuizCompletion:false});
+      if(Array.isArray(data.completedSceneIds))setCompletedQuizScenes(data.completedSceneIds);
+      if(typeof data.resumeSceneId==='string'){
+        const resumeIndex=(payload?.document.scenes??[]).findIndex(item=>item.id===data.resumeSceneId);
+        if(resumeIndex>=0)setSelectedIndex(resumeIndex);
+      }
     }).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'学习记录初始化失败');});
     return ()=>{active=false;};
   },[payload,stageId]);
