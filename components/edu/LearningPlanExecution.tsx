@@ -75,6 +75,7 @@ export function LearningPlanExecution({
   }
 
   return (
+    <>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <span className="text-xs text-muted-foreground">{publishedAt ? '已于 ' + new Date(publishedAt).toLocaleString() + ' 发布给学生' : '尚未发布，学生暂不可见'}</span>
       {!publishedAt ? <button type="button" disabled={publishing || !items.length} onClick={() => void publishPlan()} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{publishing ? '发布中…' : '正式发布给学生'}</button> : null}
@@ -123,5 +124,6 @@ export function LearningPlanExecution({
       ))}
       {message ? <p role="status" className="text-xs text-muted-foreground">{message}</p> : null}
     </div>
+    </>
   );
 }
