@@ -72,7 +72,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
                   COUNT(r.student_membership_id) FILTER(WHERE r.status='present')::int AS "presentCount",
                   COUNT(r.student_membership_id) FILTER(WHERE r.status='late')::int AS "lateCount",
                   COUNT(r.student_membership_id) FILTER(WHERE r.status='absent')::int AS "absentCount",
-                  COUNT(r.student_membership_id) FILTER(WHERE r.status='leave')::int AS "leaveCount"
+                  COUNT(r.student_membership_id) FILTER(WHERE r.status='leave')::int AS "leaveCount",
+                  COALESCE(jsonb_agg(jsonb_build_object(
+                    'studentMembershipId',r.student_membership_id,'status',r.status,'note',r.note,'markedAt',r.marked_at
+                  )) FILTER(WHERE r.student_membership_id IS NOT NULL),'[]'::jsonb) AS records
              FROM edu_attendance_sessions s LEFT JOIN edu_attendance_records r
                ON r.organization_id=s.organization_id AND r.session_id=s.id
             WHERE s.organization_id=$1 AND s.class_id=$2
