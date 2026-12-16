@@ -166,12 +166,36 @@ export async function GET(request: Request) {
           sampleNote:Number(node.scoredCount)<3?'样本较少，建议结合课堂观察判断。':'按教师确认的得分率排序，仅作复习候选，不构成掌握结论。',
         }));
 
+      const recommendedSequence: Array<{nodeId:string;nodeCode:string;nodeName:string;stepType:'prerequisite_check'|'review_candidate';reason:string;scoreRate?:string|null}> = [];
+      const sequenceNodeIds = new Set<string>();
+      for (const candidate of reviewCandidates) {
+        for (const edge of prerequisites.rows.filter(item => item.targetNodeId === candidate.nodeId)) {
+          if (Number(evidenceByNode.get(edge.prerequisiteNodeId)?.evidenceCount ?? 0) > 0) continue;
+          if (sequenceNodeIds.has(edge.prerequisiteNodeId)) continue;
+          sequenceNodeIds.add(edge.prerequisiteNodeId);
+          recommendedSequence.push({
+            nodeId:edge.prerequisiteNodeId,nodeCode:edge.prerequisiteCode,nodeName:edge.prerequisiteName,
+            stepType:'prerequisite_check',
+            reason:`先通过课堂提问、短测或观察补充“${edge.prerequisiteName}”的学习证据，再进入“${candidate.nodeName}”。当前无证据不代表未掌握。`,
+          });
+        }
+        if (!sequenceNodeIds.has(candidate.nodeId)) {
+          sequenceNodeIds.add(candidate.nodeId);
+          recommendedSequence.push({
+            nodeId:candidate.nodeId,nodeCode:candidate.nodeCode,nodeName:candidate.nodeName,
+            stepType:'review_candidate',scoreRate:candidate.scoreRate,
+            reason:'按教师确认的有效得分率列为复习候选，具体教学活动由教师决定。',
+          });
+        }
+      }
+
       const response=withOwnerResponseHeaders(apiSuccess({
         student:student.rows[0],
         textbookEdition:edition.rows[0],
         nodes:nodeRows,
         prerequisiteGaps,
         reviewCandidates,
+        recommendedSequence,
         summary:summary.rows[0],
         methodology:{
           evidence:'仅使用当前学校、班级、学生、教材版本范围内的 teacher_verified 学习证据。',
