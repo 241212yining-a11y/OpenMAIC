@@ -22,7 +22,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
   const [requireQuizCompletion,setRequireQuizCompletion]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const [analytics,setAnalytics]=useState<{pageSummary:Array<{sceneId:string;sceneTitle:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;sceneTitle:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;lastEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;gradedCount:number;correctCount:number;accuracyPercent:number|null}>}|null>(null);
+  const [analytics,setAnalytics]=useState<{sessions:Array<{learningSessionId:string;courseTitle:string;studentName:string;status:'in_progress'|'completed';startedAt:string;completedAt:string|null;totalDurationSeconds:number;visitedPageCount:number}>;pageSummary:Array<{sceneId:string;sceneTitle:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;sceneTitle:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;lastEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;gradedCount:number;correctCount:number;accuracyPercent:number|null}>}|null>(null);
   const [analyticsCourseId,setAnalyticsCourseId]=useState('');
   const load=useCallback(async()=>{
     const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/classroom-sessions',{cache:'no-store'});
@@ -84,6 +84,16 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
     {analyticsCourseId&&analytics?(
       <div className="mt-4 space-y-3 rounded-xl border border-border p-3">
         <div className="flex items-center justify-between"><h4 className="text-sm font-semibold">课程教学记录</h4><button type="button" onClick={()=>{setAnalytics(null);setAnalyticsCourseId('');}} className="text-xs text-muted-foreground">收起</button></div>
+        <div><p className="mb-2 text-xs font-semibold">学生学习场次</p>
+          <div className="max-h-56 overflow-auto rounded-lg border border-border">
+            {analytics.sessions.map(item=><div key={item.learningSessionId} className="border-b border-border px-3 py-2 text-xs">
+              <p className="font-medium">{item.studentName||'学生'} · {item.status==='completed'?'已完成':'学习中'}</p>
+              <p className="mt-1 text-muted-foreground">开始：{new Date(item.startedAt).toLocaleString()} {item.completedAt?'· 完成：'+new Date(item.completedAt).toLocaleString():''}</p>
+              <p className="text-muted-foreground">累计学习 {Math.round(item.totalDurationSeconds/60*10)/10} 分钟 · 已访问 {item.visitedPageCount} 页</p>
+            </div>)}
+            {!analytics.sessions.length?<p className="p-3 text-xs text-muted-foreground">暂无学习场次。</p>:null}
+          </div>
+        </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {analytics.pageSummary.map(page=><div key={page.sceneId} className="rounded-lg bg-muted/40 p-3 text-xs">
             <p className="font-semibold">{page.sceneTitle||'课程页面'} · {page.sceneId}</p>
