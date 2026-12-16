@@ -42,3 +42,38 @@ export function recommendSpacedPractice(
         : '最近一次教师确认表现达到当前规则的较高区间，建议7天后再次检查；不代表已经掌握。';
   return { intervalDays, scoreRate, rationale };
 }
+
+export type VerifiedScoreOutcome = {
+  earnedScore: number | null;
+  totalScore: number | null;
+};
+
+function validScoreRate(outcome: VerifiedScoreOutcome | null | undefined): number | null {
+  if (!outcome || outcome.earnedScore === null || outcome.totalScore === null) return null;
+  if (!Number.isFinite(outcome.earnedScore) || !Number.isFinite(outcome.totalScore)
+    || outcome.totalScore <= 0 || outcome.earnedScore < 0 || outcome.earnedScore > outcome.totalScore) return null;
+  return outcome.earnedScore / outcome.totalScore * 100;
+}
+
+/** Descriptive comparison of the two latest teacher-verified scored records. */
+export function compareVerifiedScores(
+  latest: VerifiedScoreOutcome | null | undefined,
+  previous: VerifiedScoreOutcome | null | undefined,
+) {
+  const latestScoreRate = validScoreRate(latest);
+  const previousScoreRate = validScoreRate(previous);
+  return {
+    latestScoreRate: latestScoreRate === null ? null : Math.round(latestScoreRate * 10) / 10,
+    previousScoreRate: previousScoreRate === null ? null : Math.round(previousScoreRate * 10) / 10,
+    scoreRateDelta: latestScoreRate === null || previousScoreRate === null
+      ? null : Math.round((latestScoreRate - previousScoreRate) * 10) / 10,
+  };
+}
+
+/** Calculate a suggested timestamp without implying that a review was assigned or completed. */
+export function calculateNextReviewAt(lastEvidenceAt: string | Date, intervalDays: number | null): string | null {
+  if (intervalDays === null || !Number.isInteger(intervalDays) || intervalDays <= 0) return null;
+  const timestamp = new Date(lastEvidenceAt).getTime();
+  if (!Number.isFinite(timestamp)) return null;
+  return new Date(timestamp + intervalDays * 24 * 60 * 60 * 1000).toISOString();
+}
