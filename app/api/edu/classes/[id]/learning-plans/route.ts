@@ -62,7 +62,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
         [school.organization_id,classId,school.role,school.id]);
       if(!access.rows[0])return ownerNotFound(headers);
       const rows=await getPool().query(
-        `SELECT p.id,p.title,p.teacher_note AS "teacherNote",p.status,p.created_at AS "createdAt",
+        `SELECT p.id,p.title,p.teacher_note AS "teacherNote",p.status,p.student_visible_at AS "publishedAt",p.created_at AS "createdAt",
                 e.subject_name AS "subjectName",e.grade_name AS "gradeName",e.edition_name AS "editionName",
                 COALESCE(jsonb_agg(jsonb_build_object(
                   'id',i.id,'nodeId',i.knowledge_node_id,'nodeCode',n.node_code,'nodeName',n.name,
