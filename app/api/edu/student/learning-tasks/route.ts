@@ -28,7 +28,8 @@ export async function GET(request:Request){
    const result=await getPool().query(
     `SELECT p.id AS "planId",p.title,p.student_visible_at AS "publishedAt",c.id AS "classId",c.name AS "className",course.title AS "courseTitle",
        i.id AS "itemId",i.sequence_number AS "sequenceNumber",i.activity_type AS "activityType",i.planned_for AS "plannedFor",
-       i.student_note AS "studentNote",i.student_status AS "studentStatus",i.student_response AS "studentResponse",i.student_submitted_at AS "submittedAt",\n       i.review_status AS "reviewStatus",i.teacher_feedback AS "teacherFeedback",i.reviewed_at AS "reviewedAt",
+       i.student_note AS "studentNote",i.student_status AS "studentStatus",i.student_response AS "studentResponse",i.student_submitted_at AS "submittedAt",
+       i.review_status AS "reviewStatus",i.teacher_feedback AS "teacherFeedback",i.reviewed_at AS "reviewedAt",
        n.node_code AS "nodeCode",n.name AS "nodeName",e.subject_name AS "subjectName",e.grade_name AS "gradeName",e.edition_name AS "editionName"
       FROM edu_student_learning_plans p
       JOIN edu_classes c ON c.organization_id=p.organization_id AND c.id=p.class_id AND c.status='active'
