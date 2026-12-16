@@ -175,7 +175,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
         <div className="mt-5 rounded-lg border border-border p-3">
           <h4 className="font-medium">间隔复习建议（教师审核）</h4>
           <p className="mt-1 text-xs text-muted-foreground">只依据每个知识点最近一条教师确认的证据提出下一次复习间隔。建议日期将写入教师计划，仍需教师确认并正式发布。</p>
-          {report.spacedPracticeCandidates.length?<div className="mt-3 space-y-2">{report.spacedPracticeCandidates.map(item=><div key={item.nodeId} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-muted/30 p-3"><div className="min-w-0"><p className="text-sm font-medium">{item.nodeName} <span className="text-xs font-normal text-muted-foreground">{item.nodeCode}</span></p><p className="mt-1 text-xs text-muted-foreground">{item.rationale}</p><p className="mt-1 text-xs text-muted-foreground">最近证据：{new Date(item.lastEvidenceAt).toLocaleString()} · 最近得分率：{item.latestScoreRate===null?'未记录':item.latestScoreRate+'%'}</p></div><span className="shrink-0 rounded-md border border-border bg-background px-2 py-1 text-xs">建议 {item.intervalDays} 天后</span></div>)}</div>:<p className="py-3 text-xs text-muted-foreground">目前没有可用于间隔建议的教师确认学习证据。请先通过测验、作业批阅或课堂观察形成正式证据。</p>}
+          {report.spacedPracticeCandidates.length?<div className="mt-3 space-y-2">{report.spacedPracticeCandidates.map(item=><div key={item.nodeId} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-muted/30 p-3"><div className="min-w-0"><p className="text-sm font-medium">{item.nodeName} <span className="text-xs font-normal text-muted-foreground">{item.nodeCode}</span></p><p className="mt-1 text-xs text-muted-foreground">{item.rationale}</p><p className="mt-1 text-xs text-muted-foreground">最近证据：{new Date(item.lastEvidenceAt).toLocaleString()} · 最近有效得分率：{item.latestScoreRate===null?'未记录':item.latestScoreRate+'%'}</p></div><span className="shrink-0 rounded-md border border-border bg-background px-2 py-1 text-xs">建议 {item.intervalDays} 天后</span></div>)}</div>:<p className="py-3 text-xs text-muted-foreground">目前没有可用于间隔建议的教师确认学习证据。请先通过测验、作业批阅或课堂观察形成正式证据。</p>}
           <p className="mt-2 text-[11px] text-muted-foreground">当前采用透明的保守规则：错误或得分率低于60%为1天；60%至80%为3天；其余为7天。它是教师排程参考，不是经个体校准的掌握预测。</p>
         </div>
 
@@ -189,7 +189,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
               <p className="text-muted-foreground">建议下次复习：{item.nextReviewAt?new Date(item.nextReviewAt).toLocaleDateString():'暂不可计算'}</p>
               <p className="text-muted-foreground">当前间隔：{item.intervalDays===null?'无结果':item.intervalDays+' 天'}</p>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">最近得分率：{pct(item.latestScoreRate)} · 上次得分率：{pct(item.previousScoreRate)} · 变化：{item.scoreRateDelta===null?'暂无可比样本':(item.scoreRateDelta>0?'+':'')+item.scoreRateDelta+' 个百分点'}</p>
+            <p className="mt-1 text-xs text-muted-foreground">最近得分率：{pct(item.latestScoreRate)} · 上一次有效得分率：{pct(item.previousScoreRate)} · 变化：{item.scoreRateDelta===null?'暂无可比样本':(item.scoreRateDelta>0?'+':'')+item.scoreRateDelta+' 个百分点'}</p>
             <p className="mt-1 text-xs text-muted-foreground">{item.rationale}</p>
           </div>)}</div>:<p className="py-3 text-xs text-muted-foreground">目前没有教师确认的知识点证据记录。</p>}
           <p className="mt-2 text-[11px] text-muted-foreground">效果变化只比较最近两条有有效分母的教师确认得分记录；不将不同题目难度视为完全等价，也不据此自动判定掌握。</p>
