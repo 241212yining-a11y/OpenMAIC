@@ -92,6 +92,7 @@ export async function POST(request:Request,{params}:{params:Promise<{stageId:str
            ON CONFLICT(organization_id,learning_session_id,scene_id)
            DO UPDATE SET scene_title=EXCLUDED.scene_title,last_entered_at=now(),last_heartbeat_at=now(),visit_count=edu_student_scene_progress.visit_count+1`,
           [access.organizationId,current.id,current.course_id,current.class_id,membershipId,stageId,sceneId,scene.title||'未命名页面']);
+        await pool.query(`UPDATE edu_student_course_learning_sessions SET last_activity_at=now() WHERE organization_id=$1 AND id=$2`,[access.organizationId,current.id]);
       }else if(parsed.data.action==='heartbeat'){
         await pool.query(
           `UPDATE edu_student_scene_progress SET
@@ -126,6 +127,11 @@ export async function POST(request:Request,{params}:{params:Promise<{stageId:str
              last_heartbeat_at=now()
            WHERE organization_id=$1 AND learning_session_id=$2 AND scene_id=$3`,
           [access.organizationId,current.id,sceneId]);
+        await pool.query(
+          `UPDATE edu_student_course_learning_sessions SET last_activity_at=now(),
+             total_duration_seconds=(SELECT COALESCE(SUM(total_duration_seconds),0)::int FROM edu_student_scene_progress WHERE organization_id=$1 AND learning_session_id=$2)
+           WHERE organization_id=$1 AND id=$2`,
+          [access.organizationId,current.id]);
       }else if(parsed.data.action==='finish'){
         await pool.query(
           `UPDATE edu_student_course_learning_sessions SET status='completed',completed_at=COALESCE(completed_at,now()),last_activity_at=now(),
