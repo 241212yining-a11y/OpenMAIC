@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { TeacherAttendancePanel } from '@/components/edu/TeacherAttendancePanel';
 
 type SchoolClass = {
   id: string;
@@ -279,6 +280,7 @@ export function ClassManagement() {
                     {assignedCourses.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">当前班级还没有安排课程。</p> : null}
                   </div>
                 </div>
+                <TeacherAttendancePanel classId={selected} courses={assignedCourses.map((course) => ({ courseId: course.courseId, title: course.title, subject: course.subject, grade: course.grade }))} />
                 <div className="mt-4 divide-y divide-border">
                   {members.map((member) => (
                     <div key={member.membershipId} className="flex items-center justify-between gap-3 py-3">
