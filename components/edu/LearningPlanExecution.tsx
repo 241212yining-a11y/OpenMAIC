@@ -16,16 +16,35 @@ export function LearningPlanExecution({
   classId,
   planId,
   items,
+  publishedAt,
   onUpdated,
 }: {
   classId: string;
   planId: string;
   items: PlanItem[];
+  publishedAt?: string | null;
   onUpdated: () => void;
 }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState('');
   const [message, setMessage] = useState('');
+  const [publishing, setPublishing] = useState(false);
+
+  async function publishPlan() {
+    setPublishing(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/edu/classes/' + encodeURIComponent(classId) + '/learning-plans/' + encodeURIComponent(planId) + '/publish', { method: 'POST' });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error?.message || '发布学习任务失败');
+      setMessage('已正式发布给学生。');
+      onUpdated();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '发布学习任务失败');
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   async function record(itemId: string, status: 'completed' | 'skipped') {
     setSaving(itemId);
@@ -53,6 +72,10 @@ export function LearningPlanExecution({
   }
 
   return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <span className="text-xs text-muted-foreground">{publishedAt ? '已于 ' + new Date(publishedAt).toLocaleString() + ' 发布给学生' : '尚未发布，学生暂不可见'}</span>
+      {!publishedAt ? <button type="button" disabled={publishing || !items.length} onClick={() => void publishPlan()} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{publishing ? '发布中…' : '正式发布给学生'}</button> : null}
+    </div>
     <div className="mt-3 space-y-2">
       {items.map((item) => (
         <div key={item.id} className="rounded-lg border border-border bg-background p-3">
