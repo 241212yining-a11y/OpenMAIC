@@ -355,6 +355,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
   }
   async function navigateTo(index:number){
     if(index<0||index>=scenes.length||index===selectedIndex)return;
+    if(index<selectedIndex&&!paceSettings.allowFreeNavigation)return;
     if(index>selectedIndex&&scene?.type==='quiz'&&paceSettings.requireQuizCompletion&&!completedQuizScenes.includes(scene.id))return;
     if(index>selectedIndex+1&&!paceSettings.allowForwardSkip)return;
     if(index>selectedIndex&&!paceSettings.allowForwardSkip){
@@ -453,7 +454,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  disabled={selectedIndex <= 0}
+                  disabled={selectedIndex <= 0 || !paceSettings.allowFreeNavigation}
                   onClick={() => void navigateTo(selectedIndex - 1)}
                   className="rounded-lg border border-border p-2 hover:bg-muted disabled:opacity-40"
                   aria-label="上一页"
