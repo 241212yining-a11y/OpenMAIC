@@ -22,8 +22,11 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
   const [requireQuizCompletion,setRequireQuizCompletion]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const [analytics,setAnalytics]=useState<{sessions:Array<{learningSessionId:string;courseTitle:string;studentName:string;status:'in_progress'|'completed';startedAt:string;completedAt:string|null;totalDurationSeconds:number;visitedPageCount:number}>;pageSummary:Array<{sceneId:string;sceneTitle:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;sceneTitle:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;lastEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;gradedCount:number;correctCount:number;accuracyPercent:number|null}>}|null>(null);
+  const [analytics,setAnalytics]=useState<{sessions:Array<{learningSessionId:string;studentMembershipId:string;courseTitle:string;studentName:string;status:'in_progress'|'completed';startedAt:string;completedAt:string|null;totalDurationSeconds:number;visitedPageCount:number}>;pageSummary:Array<{sceneId:string;sceneTitle:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;sceneTitle:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;lastEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;gradedCount:number;correctCount:number;accuracyPercent:number|null}>}|null>(null);
   const [analyticsCourseId,setAnalyticsCourseId]=useState('');
+  const [analyticsStudentId,setAnalyticsStudentId]=useState('');
+  const [analyticsDateFrom,setAnalyticsDateFrom]=useState('');
+  const [analyticsDateTo,setAnalyticsDateTo]=useState('');
   const load=useCallback(async()=>{
     const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/classroom-sessions',{cache:'no-store'});
     const payload=await response.json();
@@ -46,8 +49,14 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
   const available=courses.filter(c=>c.isPublishedToClass);
   async function loadAnalytics(id:string){
     setAnalyticsCourseId(id);setError('');
-    try{const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/classroom-analytics?courseId='+encodeURIComponent(id),{cache:'no-store'});const payload=await response.json();if(!response.ok)throw new Error(payload?.error?.message||'读取教学记录失败');setAnalytics(payload.data??payload);}
-    catch(e){setError(e instanceof Error?e.message:'读取教学记录失败');}
+    try{
+      const query=new URLSearchParams({courseId:id});
+      if(analyticsStudentId)query.set('studentMembershipId',analyticsStudentId);
+      if(analyticsDateFrom)query.set('dateFrom',analyticsDateFrom);
+      if(analyticsDateTo)query.set('dateTo',analyticsDateTo);
+      const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/classroom-analytics?'+query.toString(),{cache:'no-store'});
+      const payload=await response.json();if(!response.ok)throw new Error(payload?.error?.message||'读取教学记录失败');setAnalytics(payload.data??payload);
+    }catch(e){setError(e instanceof Error?e.message:'读取教学记录失败');}
   }
   return <section className="mt-5 rounded-xl border border-border p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -84,6 +93,20 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
     {analyticsCourseId&&analytics?(
       <div className="mt-4 space-y-3 rounded-xl border border-border p-3">
         <div className="flex items-center justify-between"><h4 className="text-sm font-semibold">课程教学记录</h4><button type="button" onClick={()=>{setAnalytics(null);setAnalyticsCourseId('');}} className="text-xs text-muted-foreground">收起</button></div>
+        <div className="grid gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-4">
+          <label className="text-xs">学生
+            <select value={analyticsStudentId} onChange={e=>setAnalyticsStudentId(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2">
+              <option value="">全部学生</option>{Array.from(new Map(analytics.sessions.map(item=>[item.studentMembershipId,item])).values()).map(item=><option key={item.studentMembershipId} value={item.studentMembershipId}>{item.studentName||'学生'}</option>)}
+            </select>
+          </label>
+          <label className="text-xs">开始日期
+            <input type="date" value={analyticsDateFrom} onChange={e=>setAnalyticsDateFrom(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2"/>
+          </label>
+          <label className="text-xs">结束日期
+            <input type="date" value={analyticsDateTo} onChange={e=>setAnalyticsDateTo(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2"/>
+          </label>
+          <button type="button" onClick={()=>void loadAnalytics(analyticsCourseId)} className="self-end rounded-lg bg-primary px-3 py-2 text-xs text-primary-foreground">应用筛选</button>
+        </div>
         <div><p className="mb-2 text-xs font-semibold">学生学习场次</p>
           <div className="max-h-56 overflow-auto rounded-lg border border-border">
             {analytics.sessions.map(item=><div key={item.learningSessionId} className="border-b border-border px-3 py-2 text-xs">
