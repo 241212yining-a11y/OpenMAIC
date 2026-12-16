@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS edu_student_course_learning_sessions (
   last_activity_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   completed_at TIMESTAMPTZ,
   total_duration_seconds INTEGER NOT NULL DEFAULT 0 CHECK (total_duration_seconds >= 0),
+  UNIQUE (organization_id,id),
   FOREIGN KEY (organization_id,course_id) REFERENCES edu_courses(organization_id,id) ON DELETE CASCADE,
   FOREIGN KEY (organization_id,class_id) REFERENCES edu_classes(organization_id,id) ON DELETE CASCADE,
   FOREIGN KEY (organization_id,student_membership_id) REFERENCES edu_memberships(organization_id,id) ON DELETE CASCADE,
