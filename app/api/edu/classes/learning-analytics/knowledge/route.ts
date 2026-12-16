@@ -47,8 +47,24 @@ export async function GET(request: Request) {
           LIMIT 1`,[school.organization_id,classId,school.role,school.id]);
       if (!access.rows[0]) return ownerNotFound(headers);
       const edition = await pool.query(
-        `SELECT id,subject_name,grade_name,edition_name,publisher_name,textbook_name,volume_name
-           FROM edu_textbook_editions WHERE id=$1 AND status='active'`,[textbookEditionId]);
+        `SELECT e.id,e.subject_name,e.grade_name,e.edition_name,e.publisher_name,e.textbook_name,e.volume_name
+           FROM edu_textbook_editions e
+          WHERE e.id=$1 AND e.status='active'
+            AND EXISTS (
+              SELECT 1 FROM edu_class_courses cc
+              JOIN edu_class_course_publications pub
+                ON pub.organization_id=cc.organization_id AND pub.class_id=cc.class_id AND pub.course_id=cc.course_id
+              JOIN edu_courses c ON c.organization_id=cc.organization_id AND c.id=cc.course_id
+              JOIN LATERAL (
+                SELECT v.id FROM edu_course_versions v
+                 WHERE v.organization_id=c.organization_id AND v.course_id=c.id
+                 ORDER BY v.version_number DESC LIMIT 1
+              ) latest ON true
+              JOIN edu_course_version_textbook_editions b
+                ON b.organization_id=cc.organization_id AND b.course_version_id=latest.id
+               AND b.textbook_edition_id=e.id
+              WHERE cc.organization_id=$2 AND cc.class_id=$3
+            )`,[textbookEditionId,school.organization_id,classId]);
       if (!edition.rows[0]) return ownerApiError('TEXTBOOK_EDITION_NOT_FOUND',404,'教材版本不存在或尚未启用',headers);
       const [result,relations,summary] = await Promise.all([
         pool.query(
