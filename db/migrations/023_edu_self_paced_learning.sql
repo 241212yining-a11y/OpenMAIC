@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS edu_student_course_learning_sessions (
   FOREIGN KEY (organization_id,course_id) REFERENCES edu_courses(organization_id,id) ON DELETE CASCADE,
   FOREIGN KEY (organization_id,class_id) REFERENCES edu_classes(organization_id,id) ON DELETE CASCADE,
   FOREIGN KEY (organization_id,student_membership_id) REFERENCES edu_memberships(organization_id,id) ON DELETE CASCADE,
-  FOREIGN KEY (organization_id,teacher_session_id) REFERENCES edu_live_classroom_sessions(organization_id,id) ON DELETE SET NULL
+  FOREIGN KEY (organization_id,teacher_session_id) REFERENCES edu_live_classroom_sessions(organization_id,id) ON DELETE RESTRICT
 );
 CREATE INDEX IF NOT EXISTS edu_student_course_learning_sessions_class_time_idx
   ON edu_student_course_learning_sessions(organization_id,class_id,course_id,started_at DESC);
