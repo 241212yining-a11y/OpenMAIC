@@ -22,7 +22,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
   const [requireQuizCompletion,setRequireQuizCompletion]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const [analytics,setAnalytics]=useState<{pageSummary:Array<{sceneId:string;sceneTitle:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;sceneTitle:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;correctCount:number;accuracyPercent:number}>}|null>(null);
+  const [analytics,setAnalytics]=useState<{pageSummary:Array<{sceneId:string;sceneTitle:string;learnerCount:number;averageDurationSeconds:number;totalVisits:number;completedCount:number}>;studentPages:Array<{studentName:string;sceneId:string;sceneTitle:string;durationSeconds:number;visitCount:number;firstEnteredAt:string;lastEnteredAt:string;completedAt:string|null;courseTitle:string}>;questionStats:Array<{sceneId:string;questionId:string;attemptCount:number;correctCount:number;accuracyPercent:number}>}|null>(null);
   const [analyticsCourseId,setAnalyticsCourseId]=useState('');
   const load=useCallback(async()=>{
     const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/classroom-sessions',{cache:'no-store'});
@@ -99,7 +99,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
             {analytics.studentPages.map((item,index)=><div key={item.studentName+item.sceneId+item.firstEnteredAt+index} className="border-b border-border py-2 text-xs">
               <p className="font-medium">{item.studentName||'学生'} · {item.sceneTitle||'课程页面'}</p>
               <p className="mt-1 text-muted-foreground">停留 {Math.round(item.durationSeconds/60*10)/10} 分钟 · 访问 {item.visitCount} 次 · {item.completedAt?'已完成':'未完成'}</p>
-              <p className="text-muted-foreground">首次进入：{new Date(item.firstEnteredAt).toLocaleString()} {item.completedAt?'· 完成：'+new Date(item.completedAt).toLocaleString():''}</p>
+              <p className="text-muted-foreground">首次进入：{new Date(item.firstEnteredAt).toLocaleString()} · 最近进入：{new Date(item.lastEnteredAt).toLocaleString()} {item.completedAt?'· 完成：'+new Date(item.completedAt).toLocaleString():''}</p>
             </div>)}
             {!analytics.studentPages.length?<p className="text-xs text-muted-foreground">暂无学生学习记录。</p>:null}
           </div>
