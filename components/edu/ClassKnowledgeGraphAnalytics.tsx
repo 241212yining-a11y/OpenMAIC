@@ -4,7 +4,7 @@ import { StudentKnowledgeLearningPath } from '@/components/edu/StudentKnowledgeL
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 type SchoolClass={id:string;name:string;gradeLabel:string|null};
-type Edition={textbookEditionId:string;subjectName:string;gradeName:string;editionName:string;publisherName:string;textbookName:string;volumeName:string;courseTitle:string};
+type Edition={textbookEditionId:string;courseId:string;subjectName:string;gradeName:string;editionName:string;publisherName:string;textbookName:string;volumeName:string;courseTitle:string};
 type NodeRow={id:string;nodeCode:string;parentNodeId:string|null;nodeType:string;name:string;description:string|null;sortOrder:number;verifiedEvidenceCount:number;answeredCount:number;correctRate:number|string|null;scoredEvidenceCount:number;averageScoreRate:number|string|null;coveredStudents:number;provisionalEvidenceCount:number};
 type Edge={fromNodeId:string;toNodeId:string;relationType:string;fromNodeCode:string;fromNodeName:string;toNodeCode:string;toNodeName:string};
 type Report={textbookEdition:Record<string,string>;nodes:NodeRow[];relations:Edge[];summary:{activeStudentCount:number;studentsWithVerifiedEvidence:number;studentEvidenceCoveragePercent:number|string|null;verifiedEvidenceCount:number;answeredEvidenceCount:number;nodesWithVerifiedEvidence:number;activeNodeCount:number};methodology:Record<string,string>};
@@ -119,7 +119,7 @@ export function ClassKnowledgeGraphAnalytics(){
           <p className="mt-1 text-xs text-muted-foreground">先修关系用于识别学习路径；关联、拓展和包含关系保留独立类型，不自动推断因果。</p>
           {report.relations.length?<div className="mt-3 max-h-64 space-y-2 overflow-auto">{report.relations.map((edge,i)=><div key={i} className="flex flex-wrap items-center gap-2 text-sm"><span className="font-medium">{edge.fromNodeName}</span><span className="rounded bg-muted px-2 py-1 text-xs text-muted-foreground">{({prerequisite:'先修',related:'关联',extends:'拓展',contains:'包含'} as Record<string,string>)[edge.relationType]??edge.relationType}</span><span className="font-medium">{edge.toNodeName}</span></div>)}</div>:<p className="py-5 text-sm text-muted-foreground">该教材版本尚未导入知识点关系边。</p>}
         </div>
-        <StudentKnowledgeLearningPath classId={classId} editionId={editionId}/>
+        <StudentKnowledgeLearningPath classId={classId} editionId={editionId} courseId={editions.find(e=>e.textbookEditionId===editionId)?.courseId??""}/>
         <p className="mt-4 text-xs text-muted-foreground">分析口径：仅统计 teacher_verified 学习证据；AI/第三方建议与 provisional 证据不进入正式正确率。当前不输出推断性“掌握率”，需要更多有效作答与教师确认后再作教学判断。</p>
       </>}
   </section>;
