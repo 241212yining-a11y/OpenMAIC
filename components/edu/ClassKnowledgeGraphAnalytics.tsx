@@ -62,11 +62,12 @@ export function ClassKnowledgeGraphAnalytics(){
     for(const n of report.nodes){const key=n.parentNodeId??null;const arr=children.get(key)??[];arr.push(n);children.set(key,arr);}
     const render=(parent:string|null,depth:number):ReactElement[]=>{
       return (children.get(parent)??[]).map(n=><div key={n.id}>
-        <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem_6rem] items-center gap-2 border-b border-border/60 py-2 text-sm" style={{paddingLeft:Math.min(depth,6)*16}}>
+        <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem_5rem] items-center gap-2 border-b border-border/60 py-2 text-sm" style={{paddingLeft:Math.min(depth,6)*16}}>
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="truncate font-medium">{n.name}</span><span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{nodeLabel(n.nodeType)}</span></div><p className="truncate text-[11px] text-muted-foreground">{n.nodeCode}</p></div>
-          <span className="text-right tabular-nums">{number(n.answeredCount)} 次作答</span>
+          <span className="text-right tabular-nums">{number(n.answeredCount)}</span>
           <span className="text-right tabular-nums">{percent(n.correctRate)}</span>
-          <span className="text-right tabular-nums">{number(n.coveredStudents)} 人覆盖</span>
+          <span className="text-right tabular-nums">{percent(n.averageScoreRate)}</span>
+          <span className="text-right tabular-nums">{number(n.coveredStudents)}</span>
         </div>
         {render(n.id,depth+1)}
       </div>);
@@ -108,8 +109,8 @@ export function ClassKnowledgeGraphAnalytics(){
         </div>
         <div className="mt-6 rounded-xl border border-border p-4">
           <h3 className="font-semibold">教材知识树</h3>
-          <p className="mt-1 text-xs text-muted-foreground">正确率只按 is_correct 非空的教师确认作答计算；无有效分母显示“暂无有效样本”。学生覆盖人数仅表示存在已确认证据。</p>
-          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_5rem_5rem_6rem] gap-2 border-b border-border pb-2 text-xs font-medium text-muted-foreground"><span>知识节点</span><span className="text-right">有效作答</span><span className="text-right">正确率</span><span className="text-right">学生覆盖</span></div>
+          <p className="mt-1 text-xs text-muted-foreground">正确率只按 is_correct 非空的教师确认作答计算；得分率只按有正分值分母的教师确认记录计算。无有效分母显示“暂无有效样本”；学生覆盖人数仅表示存在已确认证据。</p>
+          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem_5rem] gap-2 border-b border-border pb-2 text-xs font-medium text-muted-foreground"><span>知识节点</span><span className="text-right">有效作答</span><span className="text-right">正确率</span><span className="text-right">得分率</span><span className="text-right">学生覆盖</span></div>
           {roots.length?roots:<p className="py-6 text-sm text-muted-foreground">该教材版本尚无已导入的知识节点。</p>}
         </div>
         <div className="mt-6 rounded-xl border border-border p-4">
