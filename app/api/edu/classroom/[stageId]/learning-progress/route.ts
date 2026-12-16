@@ -99,7 +99,11 @@ export async function POST(request:Request,{params}:{params:Promise<{stageId:str
              last_heartbeat_at=now()
            WHERE organization_id=$1 AND learning_session_id=$2 AND scene_id=$3`,
           [access.organizationId,current.id,sceneId]);
-        await pool.query(`UPDATE edu_student_course_learning_sessions SET last_activity_at=now() WHERE organization_id=$1 AND id=$2`,[access.organizationId,current.id]);
+        await pool.query(
+          `UPDATE edu_student_course_learning_sessions SET last_activity_at=now(),
+             total_duration_seconds=(SELECT COALESCE(SUM(total_duration_seconds),0)::int FROM edu_student_scene_progress WHERE organization_id=$1 AND learning_session_id=$2)
+           WHERE organization_id=$1 AND id=$2`,
+          [access.organizationId,current.id]);
       }else if(parsed.data.action==='complete'){
         const sceneProgress=await pool.query(
           `SELECT 1 FROM edu_student_scene_progress WHERE organization_id=$1 AND learning_session_id=$2 AND scene_id=$3`,
