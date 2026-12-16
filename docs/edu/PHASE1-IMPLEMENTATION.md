@@ -414,3 +414,12 @@ Deployment requirements:
 - Plan creation now supports a separate student-visible task instruction, distinct from private teacher notes.
 - Important evidence boundary: confirming a task is a workflow/completion decision only. It does not create a score, correct/incorrect result, error diagnosis, or `edu_learning_evidence` row. Only independently assessed work with an explicit teacher-verified assessment workflow may become formal learning evidence.
 - Apply migration 020 after 001-019. Database migration, build, TypeScript, API integration and browser verification have not been run in this environment.
+
+
+### Evidence-based spaced practice suggestions (first iteration)
+
+- The student knowledge analytics endpoint now includes `spacedPracticeCandidates`, derived only from the latest `teacher_verified` evidence per textbook knowledge node and scoped to the current school, class, student and textbook edition.
+- The scheduling policy is intentionally transparent and conservative: incorrect or scored below 60% suggests 1 day; 60%-below-80% suggests 3 days; 80% or above suggests 7 days. If the latest evidence has neither a correctness result nor a valid score denominator, no interval is suggested.
+- These intervals are teacher-facing scheduling heuristics, not a validated prediction of retention, not a mastery threshold, and not an automatic student assignment. A score of 80% or above is not represented as mastery.
+- When a teacher saves the suggested learning path, each node with an interval suggestion receives a corresponding planned date in the private learning plan. The teacher must still review the plan and explicitly publish it before students can see the tasks. Prerequisite diagnostic nodes without outcome evidence retain the teacher-selected plan date.
+- Pure policy tests were added in `tests/edu/spaced-practice.test.ts`; tests have not been executed in this environment. Database migrations are unchanged in this iteration.
