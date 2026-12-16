@@ -6,6 +6,7 @@ import { apiSuccess } from '@/lib/server/api-response';
 import { ownerApiError, ownerNotFound, withOwnerResponseHeaders } from '@/lib/server/agent-runtime/route-response';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
+import { recommendSpacedPractice } from '@/lib/server/edu/spaced-practice';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -178,21 +179,19 @@ export async function GET(request: Request) {
       const spacedPracticeCandidates = nodeRows.flatMap(node=>{
         const latest=latestByNode.get(node.id);
         if(!latest)return [];
-        const earned=latest.lastEarnedScore===null?null:Number(latest.lastEarnedScore);
-        const total=latest.lastTotalScore===null?null:Number(latest.lastTotalScore);
-        const scoreRate=earned!==null&&total!==null&&total>0?earned/total:null;
-        const outcome=typeof latest.lastIsCorrect==='boolean'?latest.lastIsCorrect:scoreRate===null?null:scoreRate>=0.8;
-        const intervalDays=outcome===false|| (scoreRate!==null&&scoreRate<0.6)?1:
-          scoreRate!==null&&scoreRate<0.8?3:7;
-        const rationale=intervalDays===1?'最近一次教师确认表现为错误或得分率低于60%，建议较短间隔再次检查。':
-          intervalDays===3?'最近一次得分率处于60%至80%之间，建议3天后复习检查。':
-          '最近一次教师确认表现达到当前规则的较高区间，建议7天后再次检查；不代表已经掌握。';
+        const recommendation=recommendSpacedPractice({
+          isCorrect:typeof latest.lastIsCorrect==='boolean'?latest.lastIsCorrect:null,
+          earnedScore:latest.lastEarnedScore===null?null:Number(latest.lastEarnedScore),
+          totalScore:latest.lastTotalScore===null?null:Number(latest.lastTotalScore),
+        });
+        if(!recommendation)return [];
         return [{
-          nodeId:node.id,nodeCode:node.nodeCode,nodeName:node.name,intervalDays,
+          nodeId:node.id,nodeCode:node.nodeCode,nodeName:node.name,
+          intervalDays:recommendation.intervalDays,
           lastEvidenceAt:latest.lastEvidenceAt,
-          latestScoreRate:scoreRate===null?null:Math.round(scoreRate*1000)/10,
+          latestScoreRate:recommendation.scoreRate===null?null:Math.round(recommendation.scoreRate*1000)/10,
           latestIsCorrect:latest.lastIsCorrect,
-          rationale,
+          rationale:recommendation.rationale,
         }];
       }).sort((a,b)=>a.intervalDays-b.intervalDays);
       const reviewCandidates = nodeRows
