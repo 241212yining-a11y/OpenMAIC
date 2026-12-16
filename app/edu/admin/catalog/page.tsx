@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 type Counts = { standards:number; editions:number; nodes:number; relations:number; tags:number };
-type Batch = { id:string; sourceName:string; sourceVersion:string; status:string; standardsCount:number; editionsCount:number; nodesCount:number; tagsCount:number; createdAt:string };
+type Batch = { id:string; sourceName:string; sourceVersion:string; status:string; standardsCount:number; editionsCount:number; nodesCount:number; tagsCount:number; relationCount:number; createdAt:string };
 type CatalogState = { standards:Array<{id:string;code:string;name:string;version:string;status:string}>; editions:Array<{id:string;subjectName:string;gradeName:string;editionName:string;publisherName:string;textbookName:string;volumeName:string;status:string}>; tags:Array<{id:string;code:string;type:string;name:string;status:string}>; batches:Batch[] };
 
 const example = `{
@@ -153,7 +153,7 @@ export default function EduCatalogAdminPage() {
 
       <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="font-semibold">最近导入记录</h2>
-        {catalog?.batches.length?<div className="mt-3 space-y-3">{catalog.batches.map((b)=><div key={b.id} className="rounded-lg border border-border p-3"><div className="flex flex-wrap justify-between gap-2"><p className="text-sm font-medium">{b.sourceName} · {b.sourceVersion}</p><span className="text-xs text-muted-foreground">{new Date(b.createdAt).toLocaleString()}</span></div><p className="mt-2 text-xs text-muted-foreground">课程标准 {b.standardsCount} · 教材版本 {b.editionsCount} · 知识节点 {b.nodesCount} · 标签 {b.tagsCount}</p></div>)}</div>:<p className="mt-3 text-sm text-muted-foreground">暂无导入记录。</p>}
+        {catalog?.batches.length?<div className="mt-3 space-y-3">{catalog.batches.map((b)=><div key={b.id} className="rounded-lg border border-border p-3"><div className="flex flex-wrap justify-between gap-2"><p className="text-sm font-medium">{b.sourceName} · {b.sourceVersion}</p><span className="text-xs text-muted-foreground">{new Date(b.createdAt).toLocaleString()}</span></div><p className="mt-2 text-xs text-muted-foreground">课程标准 {b.standardsCount} · 教材版本 {b.editionsCount} · 知识节点 {b.nodesCount} · 关系边 {b.relationCount??0} · 标签 {b.tagsCount}</p></div>)}</div>:<p className="mt-3 text-sm text-muted-foreground">暂无导入记录。</p>}
       </section>
     </div>
   </main>;
