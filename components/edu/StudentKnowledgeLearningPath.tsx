@@ -54,6 +54,11 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
   const [errorTags,setErrorTags] = useState<ErrorTag[]>([]);
   const [errorSelections,setErrorSelections] = useState<Record<string,string>>({});
   const [errorSaving,setErrorSaving] = useState('');
+  type AiReviewActivity={nodeId:string;nodeCode:string;nodeName:string;title:string;studentInstructions:string;teacherGuidance:string;assessmentPrompt:string;expectedEvidence:string;durationMinutes:number};
+  const [aiDraft,setAiDraft]=useState<AiReviewActivity[]>([]);
+  const [aiDraftNotes,setAiDraftNotes]=useState<string[]>([]);
+  const [aiDraftLoading,setAiDraftLoading]=useState(false);
+  const [aiDraftError,setAiDraftError]=useState('');
 
   useEffect(()=>{
     let active=true;
@@ -116,6 +121,31 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
     finally{setErrorSaving('');}
   }
 
+  async function generateAiReviewDraft(){
+    if(!report||!studentId||!report.recommendedSequence.length)return;
+    setAiDraftLoading(true);setAiDraftError('');setAiDraft([]);setAiDraftNotes([]);
+    try{
+      const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/learning-plans/ai-draft',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          studentMembershipId:studentId,
+          textbookEditionId:editionId,
+          nodeIds:report.recommendedSequence.slice(0,20).map(step=>step.nodeId),
+        }),
+      });
+      const payload=await response.json();
+      if(!response.ok)throw new Error(payload?.error?.message||'AI 复习活动生成失败');
+      const data=payload.data??payload;
+      setAiDraft(data.activities??[]);
+      setAiDraftNotes(data.teacherReviewNotes??[]);
+    }catch(e){setAiDraftError(e instanceof Error?e.message:'AI 复习活动生成失败');}
+    finally{setAiDraftLoading(false);}
+  }
+
+  function updateAiActivity(nodeId:string,field:'studentInstructions'|'teacherGuidance',value:string){
+    setAiDraft(current=>current.map(item=>item.nodeId===nodeId?{...item,[field]:value}:item));
+  }
+
   async function createPlan(){
     if(!report||!studentId||!courseId||!report.recommendedSequence.length)return;
     setSavingPlan(true);setPlanMessage('');
@@ -124,8 +154,10 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
         nodeId:step.nodeId,
         activityType:step.stepType==='prerequisite_check'?'prerequisite_diagnostic':'targeted_review',
         plannedFor:report.spacedPracticeCandidates.find(candidate=>candidate.nodeId===step.nodeId)?localDateAfter(report.spacedPracticeCandidates.find(candidate=>candidate.nodeId===step.nodeId)!.intervalDays):(planDate||null),
-        teacherNote:step.reason,
-        studentNote:studentTaskNote,
+        teacherNote:([step.reason,aiDraft.find(activity=>activity.nodeId===step.nodeId)?.teacherGuidance,
+          aiDraft.find(activity=>activity.nodeId===step.nodeId)?.assessmentPrompt,
+          aiDraft.find(activity=>activity.nodeId===step.nodeId)?.expectedEvidence].filter(Boolean).join('\\n').slice(0,1000)),
+        studentNote:(aiDraft.find(activity=>activity.nodeId===step.nodeId)?.studentInstructions||studentTaskNote).slice(0,1000),
       }));
       const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/learning-plans',{
         method:'POST',headers:{'Content-Type':'application/json'},
@@ -193,6 +225,21 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
             <p className="mt-1 text-xs text-muted-foreground">{item.rationale}</p>
           </div>)}</div>:<p className="py-3 text-xs text-muted-foreground">目前没有教师确认的知识点证据记录。</p>}
           <p className="mt-2 text-[11px] text-muted-foreground">效果变化只比较最近两条有有效分母的教师确认得分记录；不将不同题目难度视为完全等价，也不据此自动判定掌握。</p>
+        </div>
+
+        <div className="mt-5 rounded-lg border border-border p-3">
+          <h4 className="font-medium">AI 辅助生成复习活动（教师审核）</h4>
+          <p className="mt-1 text-xs text-muted-foreground">AI 仅依据当前教材知识点和教师确认的学习证据生成活动草案。不会自动保存、发布或形成学情证据；教师可逐项修改后再写入学习计划。</p>
+          <button type="button" onClick={generateAiReviewDraft} disabled={aiDraftLoading||!report.recommendedSequence.length} className="mt-3 rounded-lg border border-border px-3 py-2 text-sm font-medium disabled:opacity-50">{aiDraftLoading?'正在生成活动草案…':'AI 生成复习活动草案'}</button>
+          {aiDraftError?<p role="alert" className="mt-2 text-xs text-destructive">{aiDraftError}</p>:null}
+          {aiDraftNotes.length?<div className="mt-3 rounded-lg bg-muted/30 p-3"><p className="text-xs font-medium">教师核验提醒</p><ul className="mt-1 list-disc pl-5 text-xs text-muted-foreground">{aiDraftNotes.map((note,index)=><li key={index}>{note}</li>)}</ul></div>:null}
+          {aiDraft.length?<div className="mt-3 space-y-3">{aiDraft.map(activity=><div key={activity.nodeId} className="rounded-lg border border-border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{activity.nodeName} · {activity.title}</p><span className="text-xs text-muted-foreground">{activity.durationMinutes} 分钟</span></div>
+            <label className="mt-2 block text-xs font-medium">学生可见任务说明（可编辑）<textarea value={activity.studentInstructions} onChange={e=>updateAiActivity(activity.nodeId,'studentInstructions',e.target.value)} maxLength={1000} rows={3} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/></label>
+            <label className="mt-2 block text-xs font-medium">教师组织与指导建议（仅教师可见，可编辑）<textarea value={activity.teacherGuidance} onChange={e=>updateAiActivity(activity.nodeId,'teacherGuidance',e.target.value)} maxLength={1000} rows={3} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/></label>
+            <p className="mt-2 text-xs text-muted-foreground">教师检查：{activity.assessmentPrompt}</p>
+            <p className="mt-1 text-xs text-muted-foreground">预期学习证据：{activity.expectedEvidence}</p>
+          </div>)}</div>:null}
         </div>
 
         <div className="mt-5 rounded-lg border border-border p-3">
