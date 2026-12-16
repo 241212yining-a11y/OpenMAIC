@@ -247,6 +247,10 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
 
   useEffect(() => {
     let active = true;
+    startRequested.current = false;
+    setLearningSessionId('');
+    setCompletedQuizScenes([]);
+    setPaceSettings({allowForwardSkip:true,allowFreeNavigation:true,requireQuizCompletion:false});
     setLoading(true);
     setError('');
     void fetch('/api/edu/classroom/' + encodeURIComponent(stageId), { cache: 'no-store' })
@@ -319,6 +323,14 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
       body:JSON.stringify({action:'complete',learningSessionId,sceneId:scene.id}),
     });
     return response.ok;
+  }
+  async function completeQuizScene(sceneId:string){
+    if(!learningSessionId)return;
+    const response=await fetch('/api/edu/classroom/'+encodeURIComponent(stageId)+'/learning-progress',{
+      method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+      body:JSON.stringify({action:'complete',learningSessionId,sceneId}),
+    });
+    if(response.ok)setCompletedQuizScenes(current=>current.includes(sceneId)?current:[...current,sceneId]);
   }
   async function navigateTo(index:number){
     if(index<0||index>=scenes.length||index===selectedIndex)return;
@@ -439,7 +451,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
               </div>
             </div>
             {scene?.type === 'slide' ? <SlideScene scene={scene} /> : null}
-            {scene?.type === 'quiz' && learningSessionId ? <QuizScene scene={scene} stageId={stageId} learningSessionId={learningSessionId} onSubmitted={()=>setCompletedQuizScenes(current=>current.includes(scene.id)?current:[...current,scene.id])} /> : null}
+            {scene?.type === 'quiz' && learningSessionId ? <QuizScene scene={scene} stageId={stageId} learningSessionId={learningSessionId} onSubmitted={()=>void completeQuizScene(scene.id)} /> : null}
             {selectedIndex===scenes.length-1&&learningSessionId?(
               <button type="button" onClick={()=>void (async()=>{
                 const sceneDone=await completeCurrentScene();
