@@ -19,7 +19,7 @@ type PathReport = {
   prerequisiteGaps: Array<{ nodeId: string; nodeCode: string; nodeName: string; targetNodeName: string; reason: string }>;
   reviewCandidates: Array<{ nodeId: string; nodeCode: string; nodeName: string; scoreRate: number | string; scoredCount: number; answeredCount: number; sampleNote: string }>;
   spacedPracticeCandidates: Array<{nodeId:string;nodeCode:string;nodeName:string;intervalDays:number;lastEvidenceAt:string;latestScoreRate:number|null;latestIsCorrect:boolean|null;rationale:string}>;
-  reviewSchedule: Array<{nodeId:string;nodeCode:string;nodeName:string;verifiedEvidenceCount:number;lastEvidenceAt:string;nextReviewAt:string|null;intervalDays:number|null;latestScoreRate:number|null;previousScoreRate:number|null;scoreRateDelta:number|null;latestIsCorrect:boolean|null;previousIsCorrect:boolean|null;rationale:string}>;
+  reviewSchedule: Array<{nodeId:string;nodeCode:string;nodeName:string;verifiedEvidenceCount:number;lastEvidenceAt:string;nextReviewAt:string|null;intervalDays:number|null;latestScoreRate:number|null;previousScoreRate:number|null;scoreRateDelta:number|null;latestIsCorrect:boolean|null;rationale:string}>;
   recommendedSequence: Array<{ nodeId: string; nodeCode: string; nodeName: string; stepType: 'prerequisite_check' | 'review_candidate'; reason: string; scoreRate?: number | string | null }>;
   summary: { verifiedEvidenceCount: number; answeredCount: number; nodesWithEvidence: number; lastActivityAt: string | null };
   methodology: Record<string,string>;
@@ -189,7 +189,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
               <p className="text-muted-foreground">建议下次复习：{item.nextReviewAt?new Date(item.nextReviewAt).toLocaleDateString():'暂不可计算'}</p>
               <p className="text-muted-foreground">当前间隔：{item.intervalDays===null?'无结果':item.intervalDays+' 天'}</p>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">最近得分率：{pct(item.latestScoreRate)} · 上一次有效得分率：{pct(item.previousScoreRate)} · 变化：{item.scoreRateDelta===null?'暂无可比样本':(item.scoreRateDelta>0?'+':'')+item.scoreRateDelta+' 个百分点'}</p>
+            <p className="mt-1 text-xs text-muted-foreground">最近有效得分率：{pct(item.latestScoreRate)} · 上一次有效得分率：{pct(item.previousScoreRate)} · 变化：{item.scoreRateDelta===null?'暂无可比样本':(item.scoreRateDelta>0?'+':'')+item.scoreRateDelta+' 个百分点'}</p>
             <p className="mt-1 text-xs text-muted-foreground">{item.rationale}</p>
           </div>)}</div>:<p className="py-3 text-xs text-muted-foreground">目前没有教师确认的知识点证据记录。</p>}
           <p className="mt-2 text-[11px] text-muted-foreground">效果变化只比较最近两条有有效分母的教师确认得分记录；不将不同题目难度视为完全等价，也不据此自动判定掌握。</p>
