@@ -108,7 +108,7 @@ export async function GET(request: Request) {
         pool.query(`SELECT id,code,name,version,status FROM edu_curriculum_standards ORDER BY created_at DESC LIMIT 200`),
         pool.query(`SELECT id,subject_name AS "subjectName",grade_name AS "gradeName",edition_name AS "editionName",publisher_name AS "publisherName",textbook_name AS "textbookName",volume_name AS "volumeName",status,created_at AS "createdAt" FROM edu_textbook_editions ORDER BY created_at DESC LIMIT 500`),
         pool.query(`SELECT id,tag_code AS code,tag_type AS type,name,description,status FROM edu_taxonomy_tags ORDER BY tag_type,tag_code LIMIT 1000`),
-        pool.query(`SELECT id,source_name AS "sourceName",source_version AS "sourceVersion",status,standards_count AS "standardsCount",editions_count AS "editionsCount",nodes_count AS "nodesCount",tags_count AS "tagsCount",created_at AS "createdAt" FROM edu_catalog_import_batches ORDER BY created_at DESC LIMIT 30`),
+        pool.query(`SELECT id,source_name AS "sourceName",source_version AS "sourceVersion",status,standards_count AS "standardsCount",editions_count AS "editionsCount",nodes_count AS "nodesCount",tags_count AS "tagsCount",COALESCE((summary->>'relationCount')::int,0) AS "relationCount",created_at AS "createdAt" FROM edu_catalog_import_batches ORDER BY created_at DESC LIMIT 30`),
       ]);
       const response=withOwnerResponseHeaders(apiSuccess({standards:standards.rows,editions:editions.rows,tags:tags.rows,batches:batches.rows}),headers);
       response.headers.set('Cache-Control','private, no-store');
