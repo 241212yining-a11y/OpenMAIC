@@ -32,6 +32,12 @@ const nodeSchema = z.object({
   sortOrder: z.number().int().min(0).max(100000).optional().default(0),
   sourceReference: z.string().max(500).optional().default(''),
 });
+const relationSchema = z.object({
+  editionCode: z.string().trim().min(1).max(80),
+  fromCode: z.string().trim().min(1).max(120),
+  toCode: z.string().trim().min(1).max(120),
+  type: z.enum(['prerequisite','related','extends','contains']),
+});
 const payloadSchema = z.object({
   sourceName: z.string().trim().min(1).max(200),
   sourceVersion: z.string().trim().min(1).max(100),
@@ -47,6 +53,7 @@ const payloadSchema = z.object({
     volumeName:z.string().max(100).optional().default(''),
   })).min(1).max(200),
   nodes: z.array(nodeSchema).max(30000).default([]),
+  relations: z.array(relationSchema).max(100000).default([]),
   tags: z.array(z.object({
     code:z.string().trim().min(1).max(120), type:z.enum(['knowledge_point','question_type','ability','difficulty','cognitive_level','error_type','teaching_activity','assessment_method']),
     name:z.string().trim().min(1).max(150), description:z.string().max(1000).optional().default(''),
@@ -73,6 +80,19 @@ function validateGraph(data: CatalogPayload) {
     if (seen.has(key)) issues.push(`知识节点编码重复：${key}`);
     if (node.parentCode && !seen.has(node.editionCode + ':' + node.parentCode)) issues.push(`节点 ${key} 的父节点 ${node.parentCode} 未在文件中先行定义`);
     seen.add(key);
+  }
+  const nodeKeys = new Set(data.nodes.map((n) => n.editionCode + ':' + n.code));
+  const relationKeys = new Set<string>();
+  for (const edge of data.relations) {
+    const from = edge.editionCode + ':' + edge.fromCode;
+    const to = edge.editionCode + ':' + edge.toCode;
+    const key = from + ':' + edge.type + ':' + to;
+    if (!editions.has(edge.editionCode) || !nodeKeys.has(from) || !nodeKeys.has(to)) {
+      issues.push(`关系边 ${key} 引用了不存在的教材版本或知识节点`);
+    }
+    if (edge.fromCode === edge.toCode) issues.push(`关系边不能连接自身：${key}`);
+    if (relationKeys.has(key)) issues.push(`关系边重复：${key}`);
+    relationKeys.add(key);
   }
   const tagCodes = new Set(data.tags.map((t) => t.code));
   if (tagCodes.size !== data.tags.length) issues.push('标签 code 重复');
@@ -133,7 +153,7 @@ export async function POST(request: Request) {
     if (issues.length) return withOwnerResponseHeaders(apiSuccess({valid:false,issues:issues.slice(0,100),issueCount:issues.length}),headers);
     const digest=createHash('sha256').update(raw).digest('hex');
     if (new URL(request.url).searchParams.get('validateOnly') === '1') {
-      return withOwnerResponseHeaders(apiSuccess({valid:true,preview:true,digest,counts:{standards:data.standards.length,editions:data.editions.length,nodes:data.nodes.length,tags:data.tags.length},message:'结构校验通过。此步骤未写入数据库；确认后再次提交即可导入。'}),headers);
+      return withOwnerResponseHeaders(apiSuccess({valid:true,preview:true,digest,counts:{standards:data.standards.length,editions:data.editions.length,nodes:data.nodes.length,relations:data.relations.length,tags:data.tags.length},message:'结构校验通过。此步骤未写入数据库；确认后再次提交即可导入。'}),headers);
     }
     const client=await getPool().connect();
     try {
@@ -169,6 +189,14 @@ export async function POST(request: Request) {
           RETURNING id`,[editionId,n.code,parentId,n.type,n.name,n.description,JSON.stringify(n.objectives),n.difficulty ?? null,n.sortOrder,n.sourceReference]);
         nodeIds.set(n.editionCode+':'+n.code,r.rows[0].id);
       }
+      for (const edge of data.relations) {
+        const editionId = editionIds.get(edge.editionCode)!;
+        const fromNodeId = nodeIds.get(edge.editionCode + ':' + edge.fromCode)!;
+        const toNodeId = nodeIds.get(edge.editionCode + ':' + edge.toCode)!;
+        await client.query(`INSERT INTO edu_knowledge_node_relations(textbook_edition_id,from_node_id,to_node_id,relation_type)
+          VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
+          [editionId,fromNodeId,toNodeId,edge.type]);
+      }
       for (const t of data.tags) {
         const existingTag=await client.query('SELECT tag_type FROM edu_taxonomy_tags WHERE tag_code=$1 FOR UPDATE',[t.code]);
         if (existingTag.rows[0] && existingTag.rows[0].tag_type !== t.type) throw new Error('TAG_TYPE_CONFLICT:'+t.code);
@@ -177,9 +205,9 @@ export async function POST(request: Request) {
       }
       const batch=await client.query(`INSERT INTO edu_catalog_import_batches(initiated_by,source_name,source_version,payload_sha256,status,standards_count,editions_count,nodes_count,tags_count,summary)
         VALUES($1,$2,$3,$4,'completed',$5,$6,$7,$8,$9::jsonb) RETURNING id,created_at AS "createdAt"`,
-        [principal.ownerId,data.sourceName,data.sourceVersion,digest,data.standards.length,data.editions.length,data.nodes.length,data.tags.length,JSON.stringify({editionCodes:data.editions.map(e=>e.code),nodeCount:data.nodes.length})]);
+        [principal.ownerId,data.sourceName,data.sourceVersion,digest,data.standards.length,data.editions.length,data.nodes.length,data.tags.length,JSON.stringify({editionCodes:data.editions.map(e=>e.code),nodeCount:data.nodes.length,relationCount:data.relations.length})]);
       await client.query('COMMIT');
-      return withOwnerResponseHeaders(apiSuccess({valid:true,duplicate:false,batch:batch.rows[0],counts:{standards:data.standards.length,editions:data.editions.length,nodes:data.nodes.length,tags:data.tags.length}}),headers);
+      return withOwnerResponseHeaders(apiSuccess({valid:true,duplicate:false,batch:batch.rows[0],counts:{standards:data.standards.length,editions:data.editions.length,nodes:data.nodes.length,relations:data.relations.length,tags:data.tags.length}}),headers);
     } catch(error) {
       await client.query('ROLLBACK');
       console.error('[edu] catalog import failed',error);
