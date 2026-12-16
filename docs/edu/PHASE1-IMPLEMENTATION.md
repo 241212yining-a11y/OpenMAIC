@@ -496,3 +496,14 @@ Deployment requirements:
 - Added teacher endpoint `GET /api/edu/classes/[id]/classroom-analytics?courseId=...` for learning visits, page-level time/visits/completion, per-student page timelines, and objective-question attempt/correctness summaries. The existing class authorization and tenant boundaries are applied.
 - Teacher class management now exposes pace controls and a teaching-record view. The student course remains available for repeated review after the teacher ends a classroom session, subject to the school's course publication and identity policy.
 - Apply migrations 001–023 in order. The GitHub-only changes have not been run through local build, TypeScript, lint, unit/integration tests, database migration or browser end-to-end tests. The new telemetry is an estimate of visible foreground time and should be validated under real browser/device conditions before production use.
+
+
+## Student learning history and review center (migration 023 reuse)
+
+- `app/api/edu/student/learning-history/route.ts` returns only the authenticated student's own learning sessions, scoped by the server-resolved trusted school membership, active class membership, active class/course assignment and current explicit publication. No student or tenant identifier is accepted from the browser.
+- `components/edu/StudentLearningHistory.tsx` presents repeatable course-learning sessions, completion state, page progress, foreground-time estimate and quiz-attempt count. Students can resume an unfinished session or start a fresh review session.
+- `app/api/edu/classroom/[stageId]/learning-progress/route.ts` adds a server-validated `resume` action. It checks that the session belongs to the current trusted student, course stage and active published class context; it then selects the first unfinished scene from the owner-scoped course document.
+- `components/edu/StudentClassroomViewer.tsx` resumes the existing session and restores its last unfinished scene. Starting from the course card or choosing “重新开始复习” still creates a new, separately auditable session.
+- History currently reports quiz submission counts, not a consolidated course score. Objective/subjective grading remains in the existing quiz-attempt and teacher-review pipeline; no score or knowledge mastery is inferred from time-on-page or visit counts.
+- No additional migration is introduced; this phase reuses migration 023. Apply migrations 001–023 in order before enabling this flow.
+- No build, TypeScript, lint, automated tests, browser/E2E run or live database migration was executed during this GitHub-only implementation.
