@@ -214,11 +214,6 @@ export async function GET(request: Request) {
           earnedScore:latest.lastEarnedScore===null?null:Number(latest.lastEarnedScore),
           totalScore:latest.lastTotalScore===null?null:Number(latest.lastTotalScore),
         });
-        const scoreRate=(row:Record<string,unknown>|undefined)=>{
-          if(!row||row.lastEarnedScore===null||row.lastTotalScore===null)return null;
-          const earned=Number(row.lastEarnedScore),total=Number(row.lastTotalScore);
-          return Number.isFinite(earned)&&Number.isFinite(total)&&total>0?earned/total*100:null;
-        };
         const scoredHistory=scoreHistoryByNode.get(node.id)??[];
         const latestScored=scoredHistory[0];
         const previousScored=scoredHistory[1];
