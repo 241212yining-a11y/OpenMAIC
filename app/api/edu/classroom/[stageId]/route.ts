@@ -17,8 +17,9 @@ type Params = { params: Promise<{ stageId: string }> };
  * Reduce the native document to the material a student may read.
  *
  * Playback actions, teacher/agent configuration, private outline prompts,
- * discussion state and PBL/interactive runtime payloads are intentionally not
- * exposed by this first read-only student surface. Quiz answer keys and
+ * discussion state and PBL runtime payloads are intentionally not exposed.
+ * Interactive HTML/URL content is passed through for a sandboxed student iframe.
+ * Quiz answer keys and
  * teacher-authored analyses are also removed before serialization.
  */
 function toStudentDocument(document: AppDocument) {
