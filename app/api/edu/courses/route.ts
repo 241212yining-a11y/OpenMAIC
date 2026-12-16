@@ -91,6 +91,7 @@ export async function GET(request: Request) {
         `SELECT c.id, c.native_stage_id AS "stageId", c.title, c.subject,
                 c.grade_label AS "grade", c.duration_minutes AS "durationMinutes",
                 c.status, c.updated_at AS "updatedAt",
+                (c.owner_membership_id = $2) AS "isOwnedByMe",
                 v.version_number AS "latestVersion"
            FROM edu_courses AS c
            LEFT JOIN LATERAL (
@@ -101,9 +102,9 @@ export async function GET(request: Request) {
           WHERE c.organization_id = $1
           ORDER BY c.updated_at DESC
           LIMIT 200`,
-        [membership.organization_id],
+        [membership.organization_id, membership.id],
       );
-      return withOwnerResponseHeaders(apiSuccess({ courses: result.rows }), responseHeaders);
+      return withOwnerResponseHeaders(apiSuccess({ courses: result.rows, currentRole: membership.role }), responseHeaders);
     } catch (error) {
       console.error('[edu] course library list failed', error);
       return ownerApiError('EDU_COURSE_LIBRARY_UNAVAILABLE', 503, '学校课程库尚未初始化，请先执行数据库迁移', responseHeaders);
