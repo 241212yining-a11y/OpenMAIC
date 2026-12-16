@@ -50,34 +50,71 @@ export async function GET(request: Request) {
         `SELECT id,subject_name,grade_name,edition_name,publisher_name,textbook_name,volume_name
            FROM edu_textbook_editions WHERE id=$1 AND status='active'`,[textbookEditionId]);
       if (!edition.rows[0]) return ownerApiError('TEXTBOOK_EDITION_NOT_FOUND',404,'教材版本不存在或尚未启用',headers);
-      const result = await pool.query(
-        `SELECT n.id,n.node_code AS "nodeCode",n.parent_node_id AS "parentNodeId",
-                n.node_type AS "nodeType",n.name,n.description,n.sort_order AS "sortOrder",
-                COUNT(e.id)::int AS "evidenceCount",
-                COUNT(e.id) FILTER (WHERE e.is_correct IS NOT NULL)::int AS "answeredCount",
-                ROUND(AVG(CASE WHEN e.is_correct THEN 1.0 WHEN e.is_correct IS FALSE THEN 0.0 ELSE NULL END)*100,1) AS "correctRate",
-                COUNT(DISTINCT e.student_membership_id)::int AS "coveredStudents",
-                (SELECT COUNT(*)::int FROM edu_learning_evidence pe
-                  WHERE pe.organization_id=$1 AND pe.class_id=$2
-                    AND pe.textbook_edition_id=n.textbook_edition_id
-                    AND pe.knowledge_node_id=n.id AND pe.evidence_status='provisional') AS "provisionalEvidenceCount"
-           FROM edu_knowledge_nodes n
-           LEFT JOIN edu_learning_evidence e
-             ON e.textbook_edition_id=n.textbook_edition_id AND e.knowledge_node_id=n.id
-            AND e.organization_id=$1 AND e.class_id=$2
-            AND e.evidence_status='teacher_verified'
-          WHERE n.textbook_edition_id=$3 AND n.status='active'
-          GROUP BY n.id
-          ORDER BY n.sort_order,n.node_code`,
-        [school.organization_id,classId,textbookEditionId]);
+      const [result,relations,summary] = await Promise.all([
+        pool.query(
+          `SELECT n.id,n.node_code AS "nodeCode",n.parent_node_id AS "parentNodeId",
+                  n.node_type AS "nodeType",n.name,n.description,n.sort_order AS "sortOrder",
+                  COUNT(e.id)::int AS "verifiedEvidenceCount",
+                  COUNT(e.id) FILTER (WHERE e.is_correct IS NOT NULL)::int AS "answeredCount",
+                  ROUND(AVG(CASE WHEN e.is_correct IS TRUE THEN 1.0
+                                 WHEN e.is_correct IS FALSE THEN 0.0
+                                 ELSE NULL END)*100,1) AS "correctRate",
+                  COUNT(e.id) FILTER (WHERE e.earned_score IS NOT NULL AND e.total_score>0)::int AS "scoredEvidenceCount",
+                  ROUND(AVG(e.earned_score / NULLIF(e.total_score,0))
+                    FILTER (WHERE e.earned_score IS NOT NULL AND e.total_score>0)*100,1) AS "averageScoreRate",
+                  COUNT(DISTINCT e.student_membership_id)::int AS "coveredStudents",
+                  (SELECT COUNT(*)::int FROM edu_learning_evidence pe
+                    WHERE pe.organization_id=$1 AND pe.class_id=$2
+                      AND pe.textbook_edition_id=n.textbook_edition_id
+                      AND pe.knowledge_node_id=n.id AND pe.evidence_status='provisional') AS "provisionalEvidenceCount"
+             FROM edu_knowledge_nodes n
+             LEFT JOIN edu_learning_evidence e
+               ON e.textbook_edition_id=n.textbook_edition_id AND e.knowledge_node_id=n.id
+              AND e.organization_id=$1 AND e.class_id=$2
+              AND e.evidence_status='teacher_verified'
+            WHERE n.textbook_edition_id=$3 AND n.status='active'
+            GROUP BY n.id
+            ORDER BY n.sort_order,n.node_code`,
+          [school.organization_id,classId,textbookEditionId]),
+        pool.query(
+          `SELECT r.from_node_id AS "fromNodeId",r.to_node_id AS "toNodeId",
+                  r.relation_type AS "relationType",
+                  fn.node_code AS "fromNodeCode",fn.name AS "fromNodeName",
+                  tn.node_code AS "toNodeCode",tn.name AS "toNodeName"
+             FROM edu_knowledge_node_relations r
+             JOIN edu_knowledge_nodes fn ON fn.id=r.from_node_id
+             JOIN edu_knowledge_nodes tn ON tn.id=r.to_node_id
+            WHERE r.textbook_edition_id=$1
+            ORDER BY r.relation_type,fn.sort_order,tn.sort_order`,
+          [textbookEditionId]),
+        pool.query(
+          `SELECT
+              (SELECT COUNT(*)::int FROM edu_class_members cm
+                WHERE cm.organization_id=$1 AND cm.class_id=$2 AND cm.member_type='student') AS "activeStudentCount",
+              COUNT(DISTINCT e.student_membership_id)::int AS "studentsWithVerifiedEvidence",
+              COUNT(e.id)::int AS "verifiedEvidenceCount",
+              COUNT(e.id) FILTER (WHERE e.is_correct IS NOT NULL)::int AS "answeredEvidenceCount",
+              COUNT(DISTINCT e.knowledge_node_id)::int AS "nodesWithVerifiedEvidence",
+              (SELECT COUNT(*)::int FROM edu_knowledge_nodes n
+                WHERE n.textbook_edition_id=$3 AND n.status='active') AS "activeNodeCount"
+             FROM edu_learning_evidence e
+            WHERE e.organization_id=$1 AND e.class_id=$2
+              AND e.textbook_edition_id=$3 AND e.evidence_status='teacher_verified'`,
+          [school.organization_id,classId,textbookEditionId]),
+      ]);
       const response=withOwnerResponseHeaders(apiSuccess({
         textbookEdition:edition.rows[0],
         nodes:result.rows,
+        relations:relations.rows,
+        summary:summary.rows[0],
         methodology:{
           officialEvidence:'teacher_verified only',
           provisionalEvidenceIncluded:false,
-          correctRate:'按已验证的作答证据计算；没有作答证据时返回 null，不推断掌握程度。',
-          coverage:'coveredStudents 表示有已验证证据的学生人数，不等同于全班掌握率。',
+          correctRate:'只按 is_correct 非空的教师确认作答证据计算；没有有效作答分母时返回 null。',
+          scoreRate:'只按有正分值分母的教师确认得分证据计算；未作答、待评阅和零分值题目不计入分母。',
+          coverage:'coveredStudents 与 studentsWithVerifiedEvidence 表示有教师确认学习证据的学生数；coveragePercent 只是证据覆盖率，不是掌握率。',
+          mastery:'本接口不输出推断性掌握率；样本量和证据覆盖不足时不得作掌握结论。',
+          relations:'prerequisite 表示 fromNode 是 toNode 的前置知识；related/extends/contains 保留为独立关系类型。',
         },
       }),headers);
       response.headers.set('Cache-Control','private, no-store');
