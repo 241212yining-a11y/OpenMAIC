@@ -462,3 +462,13 @@ Deployment requirements:
 - `components/edu/ClassManagement.tsx` provides the next lifecycle step: assign an approved school course to a class and explicitly publish it to that class, or revoke publication. The server continues to enforce tenant, class membership, course ownership, approval and private native-stage invariants.
 - Student access therefore requires all of the following: trusted student session, active school membership, active class membership, class-course assignment, approved course and explicit class publication. Assignment by itself does not grant access.
 - These controls use existing migrations 001–006 and add no database schema. No live database or browser flow was exercised; role and tenant authorization remain server-enforced and must be verified in deployment tests before real-student rollout.
+
+## Stage: teacher-managed classroom attendance
+
+- Added migration `021_edu_attendance.sql` with tenant-scoped attendance sessions and per-student records. Each record stores the marking teacher membership, status, timestamp and optional note. Attendance marks are auditable and are not generated from browser presence, GPS, network status or AI inference.
+- Added `GET/POST/PATCH /api/edu/classes/[id]/attendance`. Every request derives a verified teacher or school-admin membership from the server principal. Teachers must belong to the target class; school administrators can manage classes within their organization. All reads and writes are constrained by the actor's organization and target class.
+- The roster includes only active students whose school identity provenance and issuer/subject/verification timestamp are valid. A mark operation independently verifies that the selected membership is still an active student in the same class with trusted identity. A browser-supplied membership ID is only a target selector, never proof of identity or authority.
+- Teachers can create a dated attendance session, optionally associate a course already assigned to the class, record present/late/absent/leave for each roster member, and close a session. Closed sessions cannot be edited. Re-marking an open session updates the existing row rather than creating duplicates.
+- Added `TeacherAttendancePanel` to class management with session history, per-student status controls and count summaries. No automated attendance detection or student-facing check-in was introduced.
+- AI remains outside the attendance decision path. No AI provider call, student answer text, location or device telemetry is used.
+- Deployment must apply migrations 001–021 in order. Migration 021 is additive. This session did not run a database migration, build, typecheck, lint, browser test or end-to-end test; production readiness is not asserted.
