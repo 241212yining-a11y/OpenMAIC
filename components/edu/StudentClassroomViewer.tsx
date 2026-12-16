@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, LogOut } from 'lucide-react';
@@ -35,7 +35,8 @@ const EMPTY_STUDENT_SLIDE: Slide = {
   elements: [],
 };
 
-type LiveClassroomStatus = { id: string; title: string; status: 'live' | 'paused' | 'ended'; startedAt?: string | null };
+type LiveClassroomStatus = { id: string; title: string; status: 'live' | 'paused' | 'ended'; startedAt?: string | null; allowForwardSkip?: boolean; allowFreeNavigation?: boolean; requireQuizCompletion?: boolean };
+type PaceSettings = { allowForwardSkip: boolean; allowFreeNavigation: boolean; requireQuizCompletion: boolean };
 
 type StudentClassroomPayload = {
   courseId: string;
@@ -69,7 +70,7 @@ function SlideScene({ scene }: { scene: StudentScene }) {
   );
 }
 
-function QuizScene({ scene, stageId }: { scene: StudentScene; stageId: string }) {
+function QuizScene({ scene, stageId, learningSessionId, onSubmitted }: { scene: StudentScene; stageId: string; learningSessionId: string; onSubmitted: () => void }) {
   const content = scene.content;
   const questions = Array.isArray(content.questions) ? content.questions as Array<{
     id: string;
@@ -107,7 +108,7 @@ function QuizScene({ scene, stageId }: { scene: StudentScene; stageId: string })
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         cache: 'no-store',
-        body: JSON.stringify({ sceneId: scene.id, attemptId, answers }),
+        body: JSON.stringify({ sceneId: scene.id, attemptId, answers, learningSessionId }),
       });
       const body = await response.json();
       if (!response.ok) {
@@ -120,6 +121,7 @@ function QuizScene({ scene, stageId }: { scene: StudentScene; stageId: string })
         objectiveTotal: Number(payload.objectiveTotal ?? 0),
         needsTeacherReview: payload.needsTeacherReview === true,
       });
+      onSubmitted();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '提交失败，请稍后重试。');
     } finally {
@@ -240,6 +242,10 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [liveSession, setLiveSession] = useState<LiveClassroomStatus | null>(null);
+  const [learningSessionId, setLearningSessionId] = useState('');
+  const [paceSettings, setPaceSettings] = useState<PaceSettings>({allowForwardSkip:true,allowFreeNavigation:true,requireQuizCompletion:false});
+  const [completedQuizScenes, setCompletedQuizScenes] = useState<string[]>([]);
+  const startRequested = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -293,8 +299,59 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
     return () => { active = false; };
   }, [stageId, router]);
 
+  useEffect(() => {
+    if (!payload || startRequested.current) return;
+    startRequested.current = true;
+    void fetch('/api/edu/classroom/' + encodeURIComponent(stageId) + '/learning-progress', {
+      method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action:'start'}),
+    }).then(async response => {
+      const body=await response.json();
+      if(!response.ok)throw new Error(body?.error?.message||'学习记录初始化失败');
+      const data=body?.data??body;
+      setLearningSessionId(data.learningSession?.id||'');
+      setPaceSettings(data.settings||{allowForwardSkip:true,allowFreeNavigation:true,requireQuizCompletion:false});
+    }).catch(cause=>setError(cause instanceof Error?cause.message:'学习记录初始化失败'));
+  },[payload,stageId]);
+
   const scenes = payload?.document.scenes ?? [];
   const scene = scenes[selectedIndex];
+
+  useEffect(() => {
+    if(!learningSessionId||!scene)return;
+    const send=async(action:'enter'|'heartbeat')=>{
+      await fetch('/api/edu/classroom/'+encodeURIComponent(stageId)+'/learning-progress',{
+        method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+        body:JSON.stringify({action,learningSessionId,sceneId:scene.id}),
+      }).catch(()=>undefined);
+    };
+    void send('enter');
+    const timer=window.setInterval(()=>{
+      if(document.visibilityState==='visible')void send('heartbeat');
+    },15000);
+    return ()=>{window.clearInterval(timer);if(document.visibilityState==='visible')void send('heartbeat');};
+  },[learningSessionId,scene?.id,stageId]);
+
+  async function completeCurrentScene(){
+    if(!learningSessionId||!scene)return false;
+    if(scene.type==='quiz'&&!completedQuizScenes.includes(scene.id))return false;
+    const response=await fetch('/api/edu/classroom/'+encodeURIComponent(stageId)+'/learning-progress',{
+      method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+      body:JSON.stringify({action:'complete',learningSessionId,sceneId:scene.id}),
+    });
+    return response.ok;
+  }
+  async function navigateTo(index:number){
+    if(index<0||index>=scenes.length||index===selectedIndex)return;
+    if(index>selectedIndex+1&&!paceSettings.allowForwardSkip)return;
+    if(index>selectedIndex&&!paceSettings.allowForwardSkip){
+      if(scene?.type==='quiz'&&paceSettings.requireQuizCompletion&&!completedQuizScenes.includes(scene.id))return;
+      if(scene?.type!=='quiz'||completedQuizScenes.includes(scene.id))await completeCurrentScene();
+    }else if(index>selectedIndex&&scene?.type!=='quiz'){
+      await completeCurrentScene();
+    }
+    setSelectedIndex(index);
+  }
+
   const progress = useMemo(
     () => scenes.length > 0 ? Math.round(((selectedIndex + 1) / scenes.length) * 100) : 0,
     [scenes.length, selectedIndex],
@@ -364,7 +421,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
                   key={item.id}
                   type="button"
                   aria-current={selectedIndex === index ? 'page' : undefined}
-                  onClick={() => setSelectedIndex(index)}
+                  onClick={() => void navigateTo(index)}
                   className={
                     'w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ' +
                     (selectedIndex === index ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')
@@ -387,7 +444,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
                 <button
                   type="button"
                   disabled={selectedIndex <= 0}
-                  onClick={() => setSelectedIndex((index) => Math.max(0, index - 1))}
+                  onClick={() => void navigateTo(selectedIndex - 1)}
                   className="rounded-lg border border-border p-2 hover:bg-muted disabled:opacity-40"
                   aria-label="上一页"
                 >
@@ -395,8 +452,8 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
                 </button>
                 <button
                   type="button"
-                  disabled={selectedIndex >= scenes.length - 1}
-                  onClick={() => setSelectedIndex((index) => Math.min(scenes.length - 1, index + 1))}
+                  disabled={selectedIndex >= scenes.length - 1 || (paceSettings.requireQuizCompletion && scene?.type === 'quiz' && !completedQuizScenes.includes(scene.id))}
+                  onClick={() => void navigateTo(selectedIndex + 1)}
                   className="rounded-lg border border-border p-2 hover:bg-muted disabled:opacity-40"
                   aria-label="下一页"
                 >
@@ -405,7 +462,14 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
               </div>
             </div>
             {scene?.type === 'slide' ? <SlideScene scene={scene} /> : null}
-            {scene?.type === 'quiz' ? <QuizScene scene={scene} stageId={stageId} /> : null}
+            {scene?.type === 'quiz' && learningSessionId ? <QuizScene scene={scene} stageId={stageId} learningSessionId={learningSessionId} onSubmitted={()=>setCompletedQuizScenes(current=>current.includes(scene.id)?current:[...current,scene.id])} /> : null}
+            {selectedIndex===scenes.length-1&&learningSessionId?(
+              <button type="button" onClick={()=>void fetch('/api/edu/classroom/'+encodeURIComponent(stageId)+'/learning-progress',{
+                method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+                body:JSON.stringify({action:'finish',learningSessionId}),
+              }).then(r=>{if(r.ok)router.push('/edu/student');})}
+                className="mt-5 rounded-lg bg-primary px-5 py-3 text-sm font-medium text-primary-foreground">完成本次学习</button>
+            ):null}
             {scene && scene.type !== 'slide' && scene.type !== 'quiz' ? (
               <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
                 该环节暂未开放学生端展示，请联系任课教师。
