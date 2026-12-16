@@ -369,3 +369,18 @@ Product requirement: learning analytics must be organized by the actual Chinese 
 - Added the teacher-facing knowledge graph analytics panel. Teachers can select a class and a textbook edition already bound to its published courses, inspect the edition-specific node tree and relation edges, and distinguish verified evidence coverage from actual mastery. The panel intentionally does not invent or display a mastery percentage.
 - The uploaded workbook `中小学知识图谱_按教材版本统计.xlsx` is a planning/framework source, not an authoritative complete textbook dataset. Its own notes say that knowledge-point counts are illustrative; it also contains 65 edition combinations, 380 framework module rows and 228 detailed knowledge-point rows, with incomplete coverage across editions. Workbook-derived entries must remain draft until provenance, grade/volume mapping and content accuracy are reviewed. Unresolvable related-node names must not be fabricated into graph edges.
 - No live database migration was added in this slice. No database import, build, typecheck, lint, automated test, or browser end-to-end test has been run. The relation importer requires migrations 011-012; the analytics endpoints require migrations 011, 015 and the existing class/course publication schema.
+
+
+## Individual knowledge diagnosis and teacher-controlled learning plans (migrations 017-018)
+
+- Migration 017 adds school-tenant-scoped individual learning plans and ordered knowledge-node activities. Each plan is tied to a class, published course, verified student membership and active textbook edition. AI-generated recommendations remain suggestions until a teacher explicitly saves the plan.
+- `GET/POST /api/edu/classes/[id]/learning-plans` lists and creates plans. The server verifies the teacher/admin principal, class teaching permission, current trusted student membership, published class-course assignment, publication gate, active textbook edition and latest course-version textbook binding. Node IDs are revalidated against the selected textbook edition.
+- Migration 018 adds response-level error-type review fields to learning evidence. Question-level tags are not copied to student responses and are not treated as diagnoses.
+- `GET/POST /api/edu/classes/[id]/learning-errors` lists teacher-confirmed incorrect or partial-score evidence and allows a teacher to confirm a canonical active `error_type` tag or reject the proposed classification. Only the teacher-confirmed response-level label is suitable for formal error-type analytics.
+- `StudentKnowledgeLearningPath` now presents evidence-based learning sequence, teacher-controlled plan creation/listing and response-level error classification.
+- No student name, identity subject, or identifiable learning record is sent to an AI model by these workflows.
+
+Deployment requirements:
+- Apply migrations 017 and 018 after 001-016 using the approved database migration process.
+- Ensure the platform taxonomy contains active `error_type` tags before teachers can confirm error classifications. This release deliberately does not fabricate a national error taxonomy.
+- These changes have been committed to `openmaic-edu`; database migrations, production data, TypeScript/build and browser workflows have not been executed or validated in this environment.
