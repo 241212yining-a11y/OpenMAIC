@@ -10,7 +10,7 @@ type Report={textbookEdition:Record<string,string>;nodes:NodeRow[];relations:Edg
 
 function number(value:number|string|null|undefined){if(value===null||value===undefined)return '—';const n=Number(value);return Number.isFinite(n)?n.toLocaleString(): '—';}
 function percent(value:number|string|null|undefined){if(value===null||value===undefined)return '暂无有效样本';const n=Number(value);return Number.isFinite(n)?n.toFixed(1)+'%':'暂无有效样本';}
-function nodeLabel(type:string){return ({unit:'单元',chapter:'章节',section:'小节',knowledge_point:'知识点',skill:'技能',competency:'能力'})[type]??type;}
+function nodeLabel(type:string){const labels:Record<string,string>={unit:'单元',chapter:'章节',section:'小节',knowledge_point:'知识点',skill:'技能',competency:'能力'};return labels[type]??type;}
 
 export function ClassKnowledgeGraphAnalytics(){
   const [classes,setClasses]=useState<SchoolClass[]>([]);
