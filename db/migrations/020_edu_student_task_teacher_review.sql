@@ -10,6 +10,8 @@ ALTER TABLE edu_student_learning_plan_items
     FOREIGN KEY (organization_id,reviewed_by_membership_id)
     REFERENCES edu_memberships(organization_id,id);
 
+UPDATE edu_student_learning_plan_items SET review_status='pending' WHERE student_status='submitted' AND review_status='not_submitted';
+
 CREATE INDEX IF NOT EXISTS edu_learning_plan_items_review_queue_idx
   ON edu_student_learning_plan_items(organization_id,review_status,student_submitted_at DESC)
   WHERE review_status IN ('pending','returned');
