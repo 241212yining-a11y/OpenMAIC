@@ -66,7 +66,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
         `SELECT e.id,e.subject_name AS "subjectName",e.grade_name AS "gradeName",
                 e.edition_name AS "editionName",e.volume_name AS "volumeName"
            FROM edu_classes c
-           JOIN edu_class_members teacher ON teacher.organization_id=c.organization_id
+           LEFT JOIN edu_class_members teacher ON teacher.organization_id=c.organization_id
              AND teacher.class_id=c.id AND teacher.membership_id=$4 AND teacher.member_type='teacher'
            JOIN edu_class_members student_member ON student_member.organization_id=c.organization_id
              AND student_member.class_id=c.id AND student_member.membership_id=$5 AND student_member.member_type='student'
