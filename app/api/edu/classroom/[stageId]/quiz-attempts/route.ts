@@ -22,6 +22,7 @@ const answerValue = z.union([
 const requestSchema = z.object({
   sceneId: z.string().trim().min(1).max(160),
   attemptId: z.string().uuid(),
+  learningSessionId: z.string().uuid(),
   answers: z.record(z.string().min(1).max(160), answerValue).refine(
     (value) => Object.keys(value).length <= 100,
     'too many answers',
@@ -95,6 +96,14 @@ export async function POST(request: Request, { params }: Params) {
         return ownerApiError('QUIZ_NOT_FOUND', 404, '测验不存在或当前不可访问', responseHeaders);
       }
 
+      const learningSession = await getEduPool().query(
+        `SELECT id FROM edu_student_course_learning_sessions
+          WHERE organization_id=$1 AND course_id=$2 AND student_membership_id=$3
+            AND stage_id=$4 AND id=$5 AND status='in_progress'`,
+        [access.organizationId,access.courseId,student.id,stageId,parsed.data.learningSessionId],
+      );
+      if (!learningSession.rows[0]) return ownerNotFound(responseHeaders);
+
       const questions = scene.content.questions as QuizQuestion[];
       const questionIds = new Set(questions.map((question) => question.id));
       if (Object.keys(parsed.data.answers).some((questionId) => !questionIds.has(questionId))) {
@@ -151,10 +160,10 @@ export async function POST(request: Request, { params }: Params) {
 
         const inserted = await client.query(
           `INSERT INTO edu_student_quiz_attempts
-             (organization_id, course_id, class_id, student_membership_id,
+             (organization_id, course_id, class_id, student_membership_id, learning_session_id,
               stage_id, scene_id, attempt_id, answers, objective_results,
               objective_earned, objective_total, needs_teacher_review)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10, $11, $12)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $13)
            ON CONFLICT (organization_id, student_membership_id, stage_id, scene_id, attempt_id)
            DO NOTHING
            RETURNING id`,
@@ -163,6 +172,7 @@ export async function POST(request: Request, { params }: Params) {
             access.courseId,
             classId,
             student.id,
+            parsed.data.learningSessionId,
             stageId,
             scene.id,
             parsed.data.attemptId,
