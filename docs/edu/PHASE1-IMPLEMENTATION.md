@@ -472,3 +472,15 @@ Deployment requirements:
 - Added `TeacherAttendancePanel` to class management with session history, per-student status controls and count summaries. No automated attendance detection or student-facing check-in was introduced.
 - AI remains outside the attendance decision path. No AI provider call, student answer text, location or device telemetry is used.
 - Deployment must apply migrations 001–021 in order. Migration 021 is additive. This session did not run a database migration, build, typecheck, lint, browser test or end-to-end test; production readiness is not asserted.
+
+
+## Stage: teacher-controlled live classroom lifecycle (migration 022)
+
+- Added `022_edu_live_classroom_sessions.sql` for tenant-scoped classroom sessions linked to a class, approved course and native OpenMAIC stage. Session lifecycle is `draft → live ↔ paused → ended`; the database prevents two simultaneously live/paused sessions for the same class/course.
+- Added `GET/POST /api/edu/classes/[id]/classroom-sessions`. The server derives a verified teacher or school-admin membership, verifies class authority, and permits session creation only when the course is approved, assigned to the class and explicitly published to that class. Lifecycle transitions are server-side conditional updates; stale or invalid transitions return conflict.
+- Added `TeacherLiveClassroomPanel` to class management. Teachers can create a classroom session, start, pause, resume and end it. Only courses already published to the selected class are offered.
+- Added student read endpoint `GET /api/edu/classroom/[stageId]/live-session`. It reuses the existing Edu stage-access resolver and additionally checks the current trusted student identity and active class membership. It exposes only the session title/status/timestamps, never teacher controls or private course configuration.
+- The student classroom viewer polls the status endpoint every five seconds and displays the current teacher-controlled state. If the student's access is revoked or the session is no longer visible, stale status is cleared. This is status synchronization only: it does not yet synchronize slide position or lock student navigation.
+- Existing student course access rules remain unchanged: trusted school identity, active school/class membership, approved course, class assignment and explicit class publication are required. A stage ID or membership ID is not a credential.
+- No AI model is involved in identity, authorization or classroom lifecycle decisions. No student presence, location or device telemetry is collected.
+- Deployment must apply migrations 001–022 in order. This GitHub-only implementation was not run through a local build, TypeScript check, lint, unit/integration test, database migration or browser end-to-end test. Treat it as development code until those checks pass in a configured environment.
