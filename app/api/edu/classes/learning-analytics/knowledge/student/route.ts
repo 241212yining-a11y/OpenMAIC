@@ -94,7 +94,7 @@ export async function GET(request: Request) {
       );
       if (!edition.rows[0]) return ownerApiError('TEXTBOOK_EDITION_NOT_FOUND',404,'教材版本不存在、未启用或未绑定到班级已发布课程',headers);
 
-      const [nodes,prerequisites,summary] = await Promise.all([
+      const [nodes,prerequisites,latestEvidence,summary] = await Promise.all([
         pool.query(
           `SELECT n.id,n.node_code AS "nodeCode",n.parent_node_id AS "parentNodeId",
                   n.node_type AS "nodeType",n.name,n.sort_order AS "sortOrder",
@@ -130,6 +130,20 @@ export async function GET(request: Request) {
           [textbookEditionId],
         ),
         pool.query(
+          `WITH ranked AS (
+             SELECT knowledge_node_id,occurred_at,is_correct,earned_score,total_score,
+                    ROW_NUMBER() OVER(PARTITION BY knowledge_node_id ORDER BY occurred_at DESC,id DESC) AS rn
+               FROM edu_learning_evidence
+              WHERE organization_id=$1 AND class_id=$2 AND student_membership_id=$3
+                AND textbook_edition_id=$4 AND evidence_status='teacher_verified'
+           )
+           SELECT knowledge_node_id AS "nodeId",occurred_at AS "lastEvidenceAt",
+                  is_correct AS "lastIsCorrect",earned_score AS "lastEarnedScore",
+                  total_score AS "lastTotalScore"
+             FROM ranked WHERE rn=1`,
+          [school.organization_id,classId,studentMembershipId,textbookEditionId],
+        ),
+        pool.query(
           `SELECT COUNT(*)::int AS "verifiedEvidenceCount",
                   COUNT(*) FILTER (WHERE is_correct IS NOT NULL)::int AS "answeredCount",
                   COUNT(DISTINCT knowledge_node_id)::int AS "nodesWithEvidence",
@@ -156,6 +170,31 @@ export async function GET(request: Request) {
           targetNodeName:edge.targetName,
           reason:'该前置知识点目前没有教师确认的学习证据；这表示尚未观察到证据，不代表学生没有掌握。',
         }));
+      const latestByNode = new Map<string,Record<string,unknown>>(
+        (latestEvidence.rows as Array<Record<string,unknown> & {nodeId:string}>).map(row=>[row.nodeId,row]),
+      );
+      // Conservative teacher-facing interval suggestion. It is a scheduling heuristic,
+      // not a mastery classification or an autonomous student assignment.
+      const spacedPracticeCandidates = nodeRows.flatMap(node=>{
+        const latest=latestByNode.get(node.id);
+        if(!latest)return [];
+        const earned=latest.lastEarnedScore===null?null:Number(latest.lastEarnedScore);
+        const total=latest.lastTotalScore===null?null:Number(latest.lastTotalScore);
+        const scoreRate=earned!==null&&total!==null&&total>0?earned/total:null;
+        const outcome=typeof latest.lastIsCorrect==='boolean'?latest.lastIsCorrect:scoreRate===null?null:scoreRate>=0.8;
+        const intervalDays=outcome===false|| (scoreRate!==null&&scoreRate<0.6)?1:
+          scoreRate!==null&&scoreRate<0.8?3:7;
+        const rationale=intervalDays===1?'最近一次教师确认表现为错误或得分率低于60%，建议较短间隔再次检查。':
+          intervalDays===3?'最近一次得分率处于60%至80%之间，建议3天后复习检查。':
+          '最近一次教师确认表现达到当前规则的较高区间，建议7天后再次检查；不代表已经掌握。';
+        return [{
+          nodeId:node.id,nodeCode:node.nodeCode,nodeName:node.name,intervalDays,
+          lastEvidenceAt:latest.lastEvidenceAt,
+          latestScoreRate:scoreRate===null?null:Math.round(scoreRate*1000)/10,
+          latestIsCorrect:latest.lastIsCorrect,
+          rationale,
+        }];
+      }).sort((a,b)=>a.intervalDays-b.intervalDays);
       const reviewCandidates = nodeRows
         .filter(node=>node.scoreRate!==null && Number(node.scoredCount)>0)
         .sort((a,b)=>Number(a.scoreRate)-Number(b.scoreRate))
@@ -201,7 +240,7 @@ export async function GET(request: Request) {
           evidence:'仅使用当前学校、班级、学生、教材版本范围内的 teacher_verified 学习证据。',
           noEvidence:'没有证据表示尚未观察到已确认学习表现，不等于答错或未掌握。',
           path:'先修缺口仅表示前置节点无教师确认学习证据、目标节点已有证据；不是诊断性结论。',
-          review:'复习候选按有效得分率从低到高排序；不设置未经教师确认的掌握率阈值。',
+          review:'复习候选按有效得分率从低到高排序；不设置未经教师确认的掌握率阈值。',\n          spacedPractice:'间隔建议仅根据最近一条 teacher_verified 证据给出：错误/得分率低于60%为1天，60%-80%为3天，其余为7天；无证据不生成建议。该规则仅供教师安排复习，不判定掌握，也不自动派发任务。',
         },
       }),headers);
       response.headers.set('Cache-Control','private, no-store');
