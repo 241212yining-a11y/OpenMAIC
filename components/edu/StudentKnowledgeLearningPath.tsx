@@ -38,6 +38,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
   const [planTitle,setPlanTitle] = useState('个性化知识点复习计划');
   const [planDate,setPlanDate] = useState('');
   const [planNote,setPlanNote] = useState('');
+  const [studentTaskNote,setStudentTaskNote] = useState('');
   const [savingPlan,setSavingPlan] = useState(false);
   const [planMessage,setPlanMessage] = useState('');
   const [plans,setPlans] = useState<Array<{id:string;title:string;status:string;publishedAt:string|null;items:Array<{id:string;nodeName:string;nodeCode:string;activityType:string;plannedFor:string|null;status:'planned'|'completed'|'skipped';completionNote:string|null}>}>>([]);
@@ -116,6 +117,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
         activityType:step.stepType==='prerequisite_check'?'prerequisite_diagnostic':'targeted_review',
         plannedFor:planDate||null,
         teacherNote:step.reason,
+        studentNote:studentTaskNote,
       }));
       const response=await fetch('/api/edu/classes/'+encodeURIComponent(classId)+'/learning-plans',{
         method:'POST',headers:{'Content-Type':'application/json'},
@@ -169,6 +171,7 @@ export function StudentKnowledgeLearningPath({ classId, editionId, courseId }: {
             <label className="text-xs font-medium">计划名称<input value={planTitle} onChange={e=>setPlanTitle(e.target.value)} maxLength={160} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/></label>
             <label className="text-xs font-medium">计划复习日期<input type="date" value={planDate} onChange={e=>setPlanDate(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"/></label>
             <label className="text-xs font-medium sm:col-span-2">教师教学备注<textarea value={planNote} onChange={e=>setPlanNote(e.target.value)} maxLength={2000} rows={2} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="可填写课堂诊断方式、分层要求或注意事项"/></label>
+            <label className="text-xs font-medium sm:col-span-2">学生任务说明（学生可见）<textarea value={studentTaskNote} onChange={e=>setStudentTaskNote(e.target.value)} maxLength={1000} rows={2} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="例如：请先独立完成课本例题，再写出解题步骤和遇到的困难。"/></label>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" onClick={createPlan} disabled={savingPlan||!courseId||!report.recommendedSequence.length} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">{savingPlan?'正在保存…':'教师确认并保存学习计划'}</button>{!courseId?<span className="text-xs text-muted-foreground">缺少已发布课程关联，暂不能保存。</span>:null}</div>
           {planMessage?<p role="status" className="mt-2 text-xs text-muted-foreground">{planMessage}</p>:null}
