@@ -73,7 +73,7 @@ export function compareVerifiedScores(
 /** Calculate a suggested timestamp without implying that a review was assigned or completed. */
 export function calculateNextReviewAt(lastEvidenceAt: string | Date, intervalDays: number | null): string | null {
   if (intervalDays === null || !Number.isInteger(intervalDays) || intervalDays <= 0) return null;
-  const timestamp = new Date(lastEvidenceAt).getTime();
+  const timestamp = lastEvidenceAt instanceof Date ? lastEvidenceAt.getTime() : new Date(lastEvidenceAt).getTime();
   if (!Number.isFinite(timestamp)) return null;
   return new Date(timestamp + intervalDays * 24 * 60 * 60 * 1000).toISOString();
 }
