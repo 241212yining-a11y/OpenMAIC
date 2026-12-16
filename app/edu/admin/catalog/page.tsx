@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-type Counts = { standards:number; editions:number; nodes:number; tags:number };
+type Counts = { standards:number; editions:number; nodes:number; relations:number; tags:number };
 type Batch = { id:string; sourceName:string; sourceVersion:string; status:string; standardsCount:number; editionsCount:number; nodesCount:number; tagsCount:number; createdAt:string };
 type CatalogState = { standards:Array<{id:string;code:string;name:string;version:string;status:string}>; editions:Array<{id:string;subjectName:string;gradeName:string;editionName:string;publisherName:string;textbookName:string;volumeName:string;status:string}>; tags:Array<{id:string;code:string;type:string;name:string;status:string}>; batches:Batch[] };
 
@@ -33,6 +33,10 @@ const example = `{
   "nodes": [
     { "editionCode": "TEXTBOOK-EDITION-CODE", "code": "U1", "type": "unit", "name": "单元名称" },
     { "editionCode": "TEXTBOOK-EDITION-CODE", "code": "U1-K1", "parentCode": "U1", "type": "knowledge_point", "name": "知识点名称" }
+  ],
+  "relations": [
+    { "editionCode": "TEXTBOOK-EDITION-CODE", "fromCode": "U1-K1", "toCode": "U1-K2", "type": "prerequisite" },
+    { "editionCode": "TEXTBOOK-EDITION-CODE", "fromCode": "U1-K1", "toCode": "U1-K3", "type": "related" }
   ],
   "tags": [
     { "code": "QUESTION_SINGLE_CHOICE", "type": "question_type", "name": "单选题" }
@@ -124,12 +128,12 @@ export default function EduCatalogAdminPage() {
           <button type="button" disabled={busy||!digest||!counts} onClick={()=>void importFile()} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">确认导入目录</button>
         </div>
         {counts?<div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          {Object.entries({课程标准:counts.standards,教材版本:counts.editions,知识节点:counts.nodes,统一标签:counts.tags}).map(([label,value])=><div key={label} className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value.toLocaleString()}</p></div>)}
+          {Object.entries({课程标准:counts.standards,教材版本:counts.editions,知识节点:counts.nodes,关系边:counts.relations,统一标签:counts.tags}).map(([label,value])=><div key={label} className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value.toLocaleString()}</p></div>)}
         </div>:null}
         <details className="mt-5">
           <summary className="cursor-pointer text-sm font-medium">查看 JSON 格式示例</summary>
           <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-muted p-4 text-xs leading-5">{example}</pre>
-          <p className="mt-2 text-xs text-muted-foreground">知识节点需按父节点在前、子节点在后的顺序排列；parentCode 必须引用同一教材版本中已先行出现的节点。</p>
+          <p className="mt-2 text-xs text-muted-foreground">知识节点需按父节点在前、子节点在后的顺序排列；关系边在节点导入后写入，fromCode/toCode 必须属于同一教材版本。先修关系 prerequisite 表示 fromCode 是 toCode 的前置知识。</p>
         </details>
       </section>
 
