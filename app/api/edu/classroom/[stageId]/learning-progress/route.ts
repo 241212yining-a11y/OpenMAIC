@@ -82,13 +82,16 @@ export async function POST(request:Request,{params}:{params:Promise<{stageId:str
       const sceneId=parsed.data.sceneId;
       if(parsed.data.action!=='finish'&&!sceneId)return ownerApiError('INVALID_INPUT',400,'缺少课程页面编号',headers);
       if(parsed.data.action==='enter'){
+        const document=access.ownerId?await (await getOwnerScopedDocumentStore(access.ownerId)).loadDocument(stageId):null;
+        const scene=document?.scenes.find(item=>item.id===sceneId);
+        if(!scene)return ownerNotFound(headers);
         await pool.query(
           `INSERT INTO edu_student_scene_progress
-            (organization_id,learning_session_id,course_id,class_id,student_membership_id,stage_id,scene_id)
-           VALUES($1,$2,$3,$4,$5,$6,$7)
+            (organization_id,learning_session_id,course_id,class_id,student_membership_id,stage_id,scene_id,scene_title)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8)
            ON CONFLICT(organization_id,learning_session_id,scene_id)
-           DO UPDATE SET last_entered_at=now(),last_heartbeat_at=now(),visit_count=edu_student_scene_progress.visit_count+1`,
-          [access.organizationId,current.id,current.course_id,current.class_id,membershipId,stageId,sceneId]);
+           DO UPDATE SET scene_title=EXCLUDED.scene_title,last_entered_at=now(),last_heartbeat_at=now(),visit_count=edu_student_scene_progress.visit_count+1`,
+          [access.organizationId,current.id,current.course_id,current.class_id,membershipId,stageId,sceneId,scene.title||'未命名页面']);
       }else if(parsed.data.action==='heartbeat'){
         await pool.query(
           `UPDATE edu_student_scene_progress SET
