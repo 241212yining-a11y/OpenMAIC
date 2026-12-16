@@ -95,7 +95,7 @@ export async function GET(request: Request) {
       );
       if (!edition.rows[0]) return ownerApiError('TEXTBOOK_EDITION_NOT_FOUND',404,'教材版本不存在、未启用或未绑定到班级已发布课程',headers);
 
-      const [nodes,prerequisites,latestEvidence,summary] = await Promise.all([
+      const [nodes,prerequisites,latestEvidence,scoreHistory,summary] = await Promise.all([
         pool.query(
           `SELECT n.id,n.node_code AS "nodeCode",n.parent_node_id AS "parentNodeId",
                   n.node_type AS "nodeType",n.name,n.sort_order AS "sortOrder",
@@ -142,7 +142,23 @@ export async function GET(request: Request) {
            SELECT knowledge_node_id AS "nodeId",occurred_at AS "lastEvidenceAt",
                   is_correct AS "lastIsCorrect",earned_score AS "lastEarnedScore",
                   total_score AS "lastTotalScore","verifiedEvidenceCount",rn
-             FROM ranked WHERE rn<=2`,
+             FROM ranked WHERE rn<=2
+            ORDER BY knowledge_node_id,rn`,
+          [school.organization_id,classId,studentMembershipId,textbookEditionId],
+        ),
+        pool.query(
+          `WITH ranked_scores AS (
+             SELECT knowledge_node_id,earned_score,total_score,
+                    ROW_NUMBER() OVER(PARTITION BY knowledge_node_id ORDER BY occurred_at DESC,id DESC) AS rn
+               FROM edu_learning_evidence
+              WHERE organization_id=$1 AND class_id=$2 AND student_membership_id=$3
+                AND textbook_edition_id=$4 AND evidence_status='teacher_verified'
+                AND earned_score IS NOT NULL AND total_score>0
+           )
+           SELECT knowledge_node_id AS "nodeId",earned_score AS "earnedScore",
+                  total_score AS "totalScore",rn
+             FROM ranked_scores WHERE rn<=2
+            ORDER BY knowledge_node_id,rn`,
           [school.organization_id,classId,studentMembershipId,textbookEditionId],
         ),
         pool.query(
@@ -178,6 +194,12 @@ export async function GET(request: Request) {
         history.push(row);
         evidenceHistoryByNode.set(row.nodeId,history);
       }
+      const scoreHistoryByNode = new Map<string,Array<Record<string,unknown>>>();
+      for (const row of scoreHistory.rows as Array<Record<string,unknown> & {nodeId:string}>) {
+        const history=scoreHistoryByNode.get(row.nodeId)??[];
+        history.push(row);
+        scoreHistoryByNode.set(row.nodeId,history);
+      }
       const latestByNode = new Map<string,Record<string,unknown>>(
         [...evidenceHistoryByNode.entries()].map(([nodeId,history])=>[nodeId,history[0]]),
       );
@@ -197,7 +219,13 @@ export async function GET(request: Request) {
           const earned=Number(row.lastEarnedScore),total=Number(row.lastTotalScore);
           return Number.isFinite(earned)&&Number.isFinite(total)&&total>0?earned/total*100:null;
         };
-        const latestRate=scoreRate(latest),previousRate=scoreRate(history[1]);
+        const scoredHistory=scoreHistoryByNode.get(node.id)??[];
+        const latestScored=scoredHistory[0];
+        const previousScored=scoredHistory[1];
+        const latestRate=latestScored
+          ?Number(latestScored.earnedScore)/Number(latestScored.totalScore)*100:null;
+        const previousRate=previousScored
+          ?Number(previousScored.earnedScore)/Number(previousScored.totalScore)*100:null;
         const delta=latestRate!==null&&previousRate!==null?Math.round((latestRate-previousRate)*10)/10:null;
         const intervalDays=recommendation?.intervalDays??null;
         const lastAt=new Date(String(latest.lastEvidenceAt));
@@ -211,7 +239,6 @@ export async function GET(request: Request) {
           previousScoreRate:previousRate===null?null:Math.round(previousRate*10)/10,
           scoreRateDelta:delta,
           latestIsCorrect:latest.lastIsCorrect,
-          previousIsCorrect:history[1]?.lastIsCorrect??null,
           rationale:recommendation?.rationale??'最近一条教师确认记录没有正确性或有效得分结果，暂不计算复习日期。',
         }];
       }).sort((a,b)=>{
