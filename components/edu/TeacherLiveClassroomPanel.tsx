@@ -62,7 +62,7 @@ export function TeacherLiveClassroomPanel({classId,courses}:{classId:string;cour
       <button disabled={busy||!courseId||!title.trim()} className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50">创建课堂</button>
     </form>
     <div className="mt-3 grid gap-2 rounded-lg bg-muted/40 p-3 text-sm sm:grid-cols-3">
-      <label className="flex items-start gap-2"><input type="checkbox" checked={allowForwardSkip} onChange={e=>setAllowForwardSkip(e.target.checked)} className="mt-1"/>允许学生快进到未完成页面</label>
+      <label className="flex items-start gap-2"><input type="checkbox" checked={allowForwardSkip} onChange={e=>setAllowForwardSkip(e.target.checked)} className="mt-1"/>允许跳过中间页面直接前往后续内容</label>
       <label className="flex items-start gap-2"><input type="checkbox" checked={allowFreeNavigation} onChange={e=>setAllowFreeNavigation(e.target.checked)} className="mt-1"/>允许学生通过目录自由跳转（含返回）</label>
       <label className="flex items-start gap-2"><input type="checkbox" checked={requireQuizCompletion} onChange={e=>setRequireQuizCompletion(e.target.checked)} className="mt-1"/>测验提交后才能继续</label>
     </div>
