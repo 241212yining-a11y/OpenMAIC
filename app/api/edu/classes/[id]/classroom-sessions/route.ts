@@ -82,7 +82,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       return response;
     } catch (error) {
       console.error('[edu] live classroom list failed',error);
-      return ownerApiError('EDU_LIVE_CLASSROOM_UNAVAILABLE',503,'课堂管理暂不可用，请确认数据库迁移 022 已执行',headers);
+      return ownerApiError('EDU_LIVE_CLASSROOM_UNAVAILABLE',503,'课堂管理暂不可用，请确认数据库迁移 022、023 已执行',headers);
     }
   });
 }
@@ -164,7 +164,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return withOwnerResponseHeaders(apiSuccess({ session: update.rows[0] }),headers);
     } catch (error) {
       console.error('[edu] live classroom command failed',error);
-      return ownerApiError('EDU_LIVE_CLASSROOM_COMMAND_FAILED',503,'课堂操作失败，请检查迁移 022 和课程安排',headers);
+      return ownerApiError('EDU_LIVE_CLASSROOM_COMMAND_FAILED',503,'课堂操作失败，请检查迁移 022、023 和课程安排',headers);
     }
   });
 }
