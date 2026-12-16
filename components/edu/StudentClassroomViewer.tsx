@@ -69,6 +69,22 @@ function SlideScene({ scene }: { scene: StudentScene }) {
   );
 }
 
+function InteractiveScene({ scene }: { scene: StudentScene }) {
+  const html=typeof scene.content.html==='string'?scene.content.html:'';
+  const url=typeof scene.content.url==='string'?scene.content.url:'';
+  if(!html&&!url)return <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">互动内容暂不可用。</div>;
+  return <div className="mx-auto w-full overflow-hidden rounded-xl border border-border bg-white shadow-sm" style={{height:'min(72vh,820px)'}}>
+    <iframe
+      title={scene.title||'互动学习内容'}
+      src={html?'about:blank':url}
+      srcDoc={html||undefined}
+      sandbox="allow-scripts allow-forms"
+      referrerPolicy="no-referrer"
+      className="h-full w-full border-0"
+    />
+  </div>;
+}
+
 function QuizScene({ scene, stageId, learningSessionId, onSubmitted }: { scene: StudentScene; stageId: string; learningSessionId: string; onSubmitted: () => void }) {
   const content = scene.content;
   const questions = Array.isArray(content.questions) ? content.questions as Array<{
@@ -451,6 +467,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
               </div>
             </div>
             {scene?.type === 'slide' ? <SlideScene scene={scene} /> : null}
+            {scene?.type === 'interactive' ? <InteractiveScene scene={scene} /> : null}
             {scene?.type === 'quiz' && learningSessionId ? <QuizScene scene={scene} stageId={stageId} learningSessionId={learningSessionId} onSubmitted={()=>void completeQuizScene(scene.id)} /> : null}
             {selectedIndex===scenes.length-1&&learningSessionId?(
               <button type="button" onClick={()=>void (async()=>{
@@ -464,7 +481,7 @@ export function StudentClassroomViewer({ stageId }: { stageId: string }) {
               })()}
                 className="mt-5 rounded-lg bg-primary px-5 py-3 text-sm font-medium text-primary-foreground">完成本次学习</button>
             ):null}
-            {scene && scene.type !== 'slide' && scene.type !== 'quiz' ? (
+            {scene && scene.type !== 'slide' && scene.type !== 'quiz' && scene.type !== 'interactive' ? (
               <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
                 该环节暂未开放学生端展示，请联系任课教师。
               </div>
